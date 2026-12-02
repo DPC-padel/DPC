@@ -445,3 +445,4 @@ section.tight{padding-block:48px}
 .ptable.ko .short{display:none}
 @media(max-width:600px){.ptable.ko .full{display:none}.ptable.ko .short{display:inline}.ptable.ko td.tm{width:40%}.ptable.ko td.sc{font-size:17px}.ptable.ko th.rd{font-size:0}}
 .when-sm{display:block;margin-top:4px;font:600 12px/1.3 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+.next h2,.next h3{color:#f8f4ea}
