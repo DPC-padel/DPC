@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600;700&family=Albert+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="league.css?v=7">
+<link rel="stylesheet" href="league.css?v=8">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -24,13 +24,13 @@
   <div class="wrap nav-in">
     <a href="#top" class="brand"><img class="crest" src="../img/crest.jpg" alt="" width="40" height="40">Delhi Padel League</a>
     <nav class="links" aria-label="Primary">
-      <a href="#final">The Final</a><a href="#awards">Awards</a><a href="#gallery">Photos</a><a href="#table">Teams</a><a href="results/">Match history</a><a href="#about">About</a><a href="../">← DPC</a>
+      <a href="#final">The Final</a><a href="#awards">Awards</a><a href="#gallery">Photos</a><a href="teams/">Teams</a><a href="results/">Results</a><a href="#about">About</a><a href="../">← DPC</a>
     </nav>
     <button class="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
   </div>
 </header>
 <div id="menu">
-  <a href="#final">The Final</a><a href="#awards">Awards</a><a href="#gallery">Photos</a><a href="#table">Teams</a><a href="results/">Match history</a><a href="#about">About</a><a href="../">Delhi Padel Collective</a>
+  <a href="#final">The Final</a><a href="#awards">Awards</a><a href="#gallery">Photos</a><a href="teams/">Teams and players</a><a href="results/">Results</a><a href="#about">About</a><a href="../">Delhi Padel Collective</a>
 </div>
 
 <main id="main">
@@ -48,11 +48,23 @@
 
 <section id="numbers" class="tight">
   <div class="wrap">
-    <div class="facts four" style="border-top:0;padding-top:0">
-      <div><p class="num">8</p><p>Franchises</p></div>
-      <div><p class="num">120</p><p>Players</p></div>
-      <div><p class="num">15</p><p>Ties, team v team</p></div>
-      <div><p class="num">3</p><p>Weekends of padel</p></div>
+    <div class="glance">
+      <div><p class="k">Champion</p><p class="v">Base 77</p></div>
+      <div><p class="k">Franchises</p><p class="v">8</p></div>
+      <div><p class="k">Matches</p><p class="v">120</p></div>
+      <div><p class="k">Dates</p><p class="v">20–29 Nov 2026</p></div>
+    </div>
+    <div class="sub" style="margin-top:48px"><h3>Latest results</h3><a class="text-link" href="results/">All results</a></div>
+    <div class="cards">
+      <a class="rcard win-a" href="results/"><span class="stage">Final · Sun 29 Nov</span>
+        <span class="side"><img src="crests/lobstars.png" alt="" width="40" height="40" loading="lazy">Lob-Stars<b>3</b></span>
+        <span class="side w"><img src="crests/base77.png" alt="" width="40" height="40" loading="lazy">Base 77<b>4.5</b></span></a>
+      <a class="rcard" href="results/"><span class="stage">Semi-final 2 · Sat 28 Nov</span>
+        <span class="side"><img src="crests/ravens.png" alt="" width="40" height="40" loading="lazy">REPPP Ravens<b>3</b></span>
+        <span class="side w"><img src="crests/base77.png" alt="" width="40" height="40" loading="lazy">Base 77<b>4.5</b></span></a>
+      <a class="rcard" href="results/"><span class="stage">Semi-final 1 · Sat 28 Nov</span>
+        <span class="side w"><img src="crests/lobstars.png" alt="" width="40" height="40" loading="lazy">Lob-Stars<b>5.5</b></span>
+        <span class="side"><img src="crests/yesminister.png" alt="" width="40" height="40" loading="lazy">Yes Minister<b>2</b></span></a>
     </div>
   </div>
 </section>
@@ -132,7 +144,7 @@
       <li><img src="crests/fortylove.png" alt="" width="56" height="56" loading="lazy"><span><b>Forty Love</b><small>Group stage · 4th in Group A</small></span></li>
       <li><img src="crests/pratharv.png" alt="" width="56" height="56" loading="lazy"><span><b>Pratharv &amp; The Padel House</b><small>Group stage · 4th in Group B</small></span></li>
     </ol>
-    <p style="margin-top:32px"><a class="btn btn-quiet" href="results/" data-track="match_history">Standings and match history <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a></p>
+    <p style="margin-top:32px"><a class="btn btn-quiet" href="teams/" data-track="teams">Squads and players <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a></p>
   </div>
 </section>
 
@@ -168,7 +180,7 @@
     <div class="head">
       <p class="eyebrow">About DPL</p>
       <h2>Delhi NCR's first franchise padel league.</h2>
-      <p class="lead">Built by the team behind <a class="text-link" href="../">Delhi Padel Collective</a>, a community of 1,000+ players. Season One brought eight franchises, their owners and 120 players together across auction night and three weekends of padel.</p>
+      <p class="lead">Built by the team behind <a class="text-link" href="../">Delhi Padel Collective</a>, a community of 1,000+ players. Season One brought eight franchises, their owners and squads together across auction night and three weekends of padel.</p>
     </div>
     <div class="team">
       <article class="person"><h3>Amaya Kothari</h3><p>Building Delhi's largest and most active padel community, with 1,000+ members and 4+ weekly events.</p></article>
@@ -186,7 +198,7 @@
       <p class="fine" style="margin-top:14px">Season One · New Delhi · November 2026 · Champions: Base 77</p>
     </div>
     <nav aria-label="Footer">
-      <a href="#final">The Final</a><a href="#awards">Awards</a><a href="#gallery">Photos</a><a href="results/">Match history</a><a href="../">Delhi Padel Collective</a><a href="https://www.instagram.com/delhipadelleague/" target="_blank" rel="noopener" data-track="instagram">Instagram</a><a href="https://www.youtube.com/@delhipadelleague" target="_blank" rel="noopener" data-track="youtube">YouTube</a>
+      <a href="#final">The Final</a><a href="#awards">Awards</a><a href="#gallery">Photos</a><a href="teams/">Teams</a><a href="results/">Results</a><a href="../">Delhi Padel Collective</a><a href="https://www.instagram.com/delhipadelleague/" target="_blank" rel="noopener" data-track="instagram">Instagram</a><a href="https://www.youtube.com/@delhipadelleague" target="_blank" rel="noopener" data-track="youtube">YouTube</a>
     </nav>
   </div>
 </footer>

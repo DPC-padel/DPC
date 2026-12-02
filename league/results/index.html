@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600;700&family=Albert+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../league.css?v=6">
+<link rel="stylesheet" href="../league.css?v=8">
 <style>
 section{padding-block:56px}
 .r-hero{border-top:0;padding-block:40px 48px}
@@ -46,7 +46,9 @@ section{padding-block:56px}
 <header id="nav">
   <div class="wrap nav-in">
     <a href="../" class="brand"><img class="crest" src="../../img/crest.jpg" alt="" width="40" height="40">Delhi Padel League</a>
-    <a class="back" href="../">← League</a>
+    <nav class="sub-nav" aria-label="League">
+      <a href="../">Season One</a><a href="../teams/">Teams</a><a href="./" aria-current="page">Results</a>
+    </nav>
   </div>
 </header>
 
@@ -109,10 +111,21 @@ function tieHTML(t, label, open) {
 }
 
 fetch('results.json?v=1').then(r => r.json()).then(d => {
+  // ?q=Team shows only that team's ties; ?q=Player fills the player search.
+  const qp = new URLSearchParams(location.search).get('q') || '';
+  const isTeam = d.ties.some(t => t.home === qp || t.away === qp);
+  if (isTeam) {
+    d.ties = d.ties.filter(t => t.home === qp || t.away === qp);
+    const note = document.createElement('p');
+    note.className = 'fine'; note.style.marginTop = '20px';
+    note.innerHTML = `Showing ${esc(qp)} only. <a class="text-link" href="./">Show every team</a>`;
+    document.getElementById('lead').after(note);
+  }
   const ko = d.ties.filter(t => /SF|FINAL/.test(t.fixture));
   const label = t => /FINAL/.test(t.fixture) ? 'Final' : /SF1/.test(t.fixture) ? 'Semi-final 1' : 'Semi-final 2';
   const fin = ko.find(t => /FINAL/.test(t.fixture));
   if (fin) document.getElementById('lead').textContent = `Base 77 beat ${fin.winner === fin.home ? fin.away : fin.home} ${n(Math.max(fin.hp, fin.ap))}–${n(Math.min(fin.hp, fin.ap))} in the Final on 29 November. Every tie and every match from Season One is below.`;
+  document.getElementById('knockouts').hidden = !ko.length;
   document.getElementById('ko').innerHTML = ko.reverse().map(t => tieHTML(t, label(t), false)).join('');
 
   document.getElementById('st').innerHTML = Object.entries(d.standings).map(([g, rows]) => `<div><h3 style="margin-bottom:12px">${esc(g)}</h3>
@@ -140,6 +153,7 @@ fetch('results.json?v=1').then(r => r.json()).then(d => {
   }));
   const list = Object.values(P).sort((a, b) => b.w - a.w || (a.mp - a.w) - (b.mp - b.w) || (b.gf - b.ga) - (a.gf - a.ga) || a.name.localeCompare(b.name));
   const q = document.getElementById('q'), body = document.getElementById('pl');
+  if (qp) q.value = qp;
   const render = () => {
     const s = q.value.trim().toLowerCase();
     const rows = s ? list.filter(p => (p.name + ' ' + p.team).toLowerCase().includes(s)) : list;
