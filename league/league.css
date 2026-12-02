@@ -442,3 +442,5 @@ section.tight{padding-block:48px}
 @media(max-width:600px){.ptable .opt2{display:none}.ptable td,.ptable th{padding-inline:5px}.ptable .tcell img{width:28px;height:28px}.ptable .tcell span{font-size:14px}}
 @media(max-width:400px){.ptable .opt{display:none}}
 @media(max-width:600px){.ptable .tcell span{white-space:normal;line-height:1.25}.ptable td.tm{width:100%}}
+.award .photo{aspect-ratio:1088/1344}
+.award .photo img{object-fit:contain;background:var(--surface)}
