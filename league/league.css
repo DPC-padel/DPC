@@ -313,7 +313,7 @@ body:has(.sticky.show) .faq-panel{bottom:calc(152px + env(safe-area-inset-bottom
 .champ::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(14,30,21,.88) 0%,rgba(14,30,21,.45) 45%,rgba(14,30,21,.1) 100%)}
 .champ-in{position:relative;z-index:1;width:100%;padding-block:48px 56px}
 .champ .eyebrow{color:#d8d2c2}
-.champ h1{margin-top:12px;color:#f8f4ea;font-size:clamp(48px,7vw,60px)}
+.champ h1{margin-top:12px;color:#f8f4ea;font-size:clamp(40px,5.4vw,60px);max-width:14em}
 .champ .lead{margin-top:16px;color:#e8e3d6}
 .champ .btn-primary{background:#f8f4ea;color:var(--text)}
 .champ .btn-primary:hover{background:#fff}
@@ -416,3 +416,5 @@ section.tight{padding-block:48px}
 .rcard .side b{margin-left:auto;font-family:var(--serif);font-size:24px;font-weight:600;color:var(--text-2);font-variant-numeric:tabular-nums}
 .rcard .side.w{color:var(--text);font-weight:600}
 .rcard .side.w b{color:var(--text)}
+.champ .text-link.on-dark{color:#f8f4ea;text-decoration-color:rgba(248,244,234,.6)}
+.champ .text-link.on-dark:hover{text-decoration-color:#f8f4ea}
