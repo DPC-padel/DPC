@@ -418,3 +418,27 @@ section.tight{padding-block:48px}
 .rcard .side.w b{color:var(--text)}
 .champ .text-link.on-dark{color:#f8f4ea;text-decoration-color:rgba(248,244,234,.6)}
 .champ .text-link.on-dark:hover{text-decoration-color:#f8f4ea}
+
+/* Points table */
+.ptables{display:grid;gap:40px}
+@media(min-width:1100px){.ptables{grid-template-columns:1fr 1fr;gap:32px}}
+.ptable h3{margin-bottom:12px}
+.ptable table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;background:var(--surface);border:1px solid var(--line)}
+.ptable thead th{background:var(--green);color:#f8f4ea;font:600 13px/1 var(--sans);letter-spacing:.04em;padding:14px 8px;text-align:center}
+.ptable abbr{text-decoration:none;cursor:help}
+.ptable td{padding:12px 8px;text-align:center;border-top:1px solid var(--line);font-size:16px;color:var(--text-2)}
+.ptable tbody tr:nth-child(even) td{background:rgba(31,61,44,.035)}
+.ptable .pos{width:36px;color:var(--text-3);font-size:14px}
+.ptable th.tm,.ptable td.tm{text-align:left}
+.ptable td.tm{color:var(--text);font-weight:600}
+.ptable .tcell{display:flex;align-items:center;gap:12px;min-width:0}
+.ptable .tcell img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
+.ptable .tcell span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptable td.pts{font-family:var(--serif);font-size:22px;font-weight:600;color:var(--text)}
+.ptable tr.q td:first-child{box-shadow:inset 3px 0 0 var(--gold);color:var(--gold);font-weight:600}
+.ptable tr.q td.pos{color:var(--gold)}
+.legend{margin-top:16px;font-size:14px;color:var(--text-3)}
+.qkey{display:inline-block;width:3px;height:14px;background:var(--gold);margin-right:8px;vertical-align:-2px}
+@media(max-width:600px){.ptable .opt2{display:none}.ptable td,.ptable th{padding-inline:5px}.ptable .tcell img{width:28px;height:28px}.ptable .tcell span{font-size:14px}}
+@media(max-width:400px){.ptable .opt{display:none}}
+@media(max-width:600px){.ptable .tcell span{white-space:normal;line-height:1.25}.ptable td.tm{width:100%}}
