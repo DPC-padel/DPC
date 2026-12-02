@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600;700&family=Albert+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="league.css?v=19">
+<link rel="stylesheet" href="league.css?v=20">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -199,6 +199,8 @@ const setMenu = on => {
 };
 burger.onclick = () => setMenu(!document.body.classList.contains('menu'));
 document.querySelectorAll('#menu a').forEach(a => a.onclick = () => setMenu(false));
+document.addEventListener('click', e => { if (document.body.classList.contains('menu') && !e.target.closest('#menu, .burger')) setMenu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 </script>
 <script src="track.js?v=2"></script>
 <script src="/site-footer.js?v=4" defer></script>
