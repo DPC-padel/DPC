@@ -36,7 +36,7 @@ const SELLER = {
   state: '07-Delhi',
   email: 'hello@padelcollectiveindia.com',
 };
-const PRODUCT = { name: 'The League Hoodie', hsn: '6110', price: 2000, gstRate: 5 };   // price includes GST
+const PRODUCT = { name: 'The League Quarter Zip', hsn: '6110', price: 2000, gstRate: 5 };   // price includes GST
 const PREFIX = 'DPCM-';
 const SHEET_NAME = 'DPL Merch Payments';
 
@@ -156,7 +156,7 @@ function invoicePdf_(inv) {
   const rows = inv.items.map((i, k) => {
     const taxable = unitTaxable * i.qty;
     return `<tr><td>${k + 1}</td><td>${PRODUCT.name}${i.size && i.size !== '\u2014' ? ' \u2013 ' + i.size : ''}</td><td class="c">${PRODUCT.hsn}</td><td class="c">${i.qty}</td><td class="r">${money_(unitTaxable)}</td><td class="r">${money_(taxable)}</td></tr>`;
-  }).join('') + `<tr><td>${inv.items.length + 1}</td><td>DPL Towel (free with hoodie)</td><td class="c">6302</td><td class="c">${inv.qty}</td><td class="r">${money_(0)}</td><td class="r">${money_(0)}</td></tr>`;
+  }).join('') + `<tr><td>${inv.items.length + 1}</td><td>DPL Towel (free with quarter zip)</td><td class="c">6302</td><td class="c">${inv.qty}</td><td class="r">${money_(0)}</td><td class="r">${money_(0)}</td></tr>`;
   const taxableTotal = inv.paid / (1 + rate);
   const gst = inv.paid - taxableTotal;
   const taxRows = inv.interstate

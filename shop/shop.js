@@ -1,10 +1,10 @@
 // DPC shop: products, the photographed-tee renderer, and the bag (saved in this browser).
 // Names, prices, colours and descriptions are placeholders until the real Drop 01 line-up is confirmed.
 const PRODUCTS = [
-  { id: 'league-hoodie', name: 'The League Hoodie', price: 2000, tag: 'Season One',
-    desc: 'A cream half-zip with Delhi Padel League in script across the chest, the crest on the left, and the full India Gate crest printed big across the back. Made for Season One, worn long after it.',
+  { id: 'league-hoodie', name: 'The League Quarter Zip', price: 2000, tag: 'Season One',
+    desc: 'A cream quarter-zip with Delhi Padel League in script across the chest, the crest on the left, and the full India Gate crest printed big across the back. Made for Season One, worn long after it.',
     colours: [['Cream', '#f1ece0']],
-    images: [['hoodie-worn-2.jpg', 'The League Hoodie being worn at the league'], ['hoodie-front.jpg', 'The League Hoodie on a hanger by the court'], ['hoodie-script.jpg', 'Delhi Padel League script on the chest'], ['hoodie-back.mp4', 'Video: the back print on the court fence', 'hoodie-back-poster.jpg'], ['hoodie-back.jpg', 'The back print: Delhi Padel League crest, 2026'], ['hoodie-crest.jpg', 'The crest on the left chest']] },
+    images: [['hoodie-worn-2.jpg', 'The League Quarter Zip being worn at the league'], ['hoodie-front.jpg', 'The League Quarter Zip on a hanger by the court'], ['hoodie-script.jpg', 'Delhi Padel League script on the chest'], ['hoodie-back.mp4', 'Video: the back print on the court fence', 'hoodie-back-poster.jpg'], ['hoodie-back.jpg', 'The back print: Delhi Padel League crest, 2026'], ['hoodie-crest.jpg', 'The crest on the left chest']] },
 ];
 const FREEBIE = 'DPL Towel';
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
@@ -22,7 +22,7 @@ const PAY_LINKS = {
   10000: 'https://rzp.io/rzp/1FmVe76w',
 };
 const payLinkFor = total => PAY_LINKS[total] || PAY_LINK;
-const MAX_PER_ORDER = 5;   // hoodies per order (the links stop at ₹10,000)
+const MAX_PER_ORDER = 5;   // quarter zips per order (the links stop at ₹10,000)
 const rupees = n => '₹' + n.toLocaleString('en-IN');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lum = hex => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114) / 255; };
@@ -82,9 +82,9 @@ function renderDrawer() {
       <div class="qty" role="group" aria-label="Quantity for ${esc(l.p.name)}"><button data-q="${i}" data-d="-1" aria-label="One less">−</button><span>${l.qty}</span><button data-q="${i}" data-d="1" aria-label="One more">+</button></div></div>
     <div class="lprice">${rupees(l.total)}<button class="rm" data-rm="${i}">Remove</button></div></div>`).join('');
   const free = lines.reduce((a, l) => a + l.qty, 0);
-  body.innerHTML += `<div class="line free"><div class="thumb gift" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 4 8 4a2 2 0 0 0 0 4h4zm0 0s1.5-4 4-4a2 2 0 0 1 0 4h-4z"/></svg></div><div class="lmeta"><p class="lname">${FREEBIE}</p><p class="lsub">Free with every hoodie · Qty ${free}</p></div><div class="lprice">Free</div></div>`;
+  body.innerHTML += `<div class="line free"><div class="thumb gift" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 4 8 4a2 2 0 0 0 0 4h4zm0 0s1.5-4 4-4a2 2 0 0 1 0 4h-4z"/></svg></div><div class="lmeta"><p class="lname">${FREEBIE}</p><p class="lsub">Free with every quarter zip · Qty ${free}</p></div><div class="lprice">Free</div></div>`;
   const sub = Bag.subtotal();
-  foot.innerHTML = `${Bag.limitHit ? `<p class="fine-note" style="color:#b8423a;margin-bottom:8px">Up to ${MAX_PER_ORDER} hoodies per order.</p>` : ''}<div class="sumrow"><span>Subtotal</span><b>${rupees(sub)}</b></div>
+  foot.innerHTML = `${Bag.limitHit ? `<p class="fine-note" style="color:#b8423a;margin-bottom:8px">Up to ${MAX_PER_ORDER} quarter zips per order.</p>` : ''}<div class="sumrow"><span>Subtotal</span><b>${rupees(sub)}</b></div>
     <p class="fine-note">Prices include GST. Free pickup at DPC games, free delivery: same day in Delhi, 5 business days across India.</p>
     <a class="btn-dark" href="checkout.html">Checkout</a><button class="btn-light" data-close>Keep shopping</button>`;
   body.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const items = Bag.load(), i = +b.dataset.q; Bag.setQty(i, items[i].qty + +b.dataset.d); renderDrawer(); });
