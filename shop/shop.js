@@ -4,7 +4,7 @@ const PRODUCTS = [
   { id: 'league-hoodie', name: 'The League Quarter Zip', price: 2000, tag: 'Season One',
     desc: 'A cream quarter-zip with Delhi Padel League in script across the chest, the crest on the left, and the full India Gate crest printed big across the back. Made for Season One, worn long after it.',
     colours: [['Cream', '#f1ece0']],
-    images: [['hoodie-worn-2.jpg', 'The League Quarter Zip being worn at the league'], ['hoodie-front.jpg', 'The League Quarter Zip on a hanger by the court'], ['hoodie-script.jpg', 'Delhi Padel League script on the chest'], ['hoodie-back.mp4', 'Video: the back print on the court fence', 'hoodie-back-poster.jpg'], ['hoodie-back.jpg', 'The back print: Delhi Padel League crest, 2026'], ['hoodie-crest.jpg', 'The crest on the left chest']] },
+    images: [['hoodie-worn-2.jpg', 'The League Quarter Zip being worn at the league'], ['hoodie-front.jpg', 'The League Quarter Zip on a hanger by the court'], ['hoodie-script.jpg', 'Delhi Padel League script on the chest'], ['hoodie-back.mp4', 'Video: the back print on the court fence', 'hoodie-back-poster.jpg'], ['hoodie-back.jpg', 'The back print: Delhi Padel League crest, 2026']] },
 ];
 const FREEBIE = 'DPL Towel';
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
