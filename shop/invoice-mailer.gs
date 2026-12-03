@@ -76,8 +76,18 @@ function handlePayment_(paymentId, entity) {
     const phone = String(p.contact || '').replace(/\D/g, '').slice(-10);
     const email = String(p.email || '').trim();
 
-    // 2. match the website order
+    // 2. only quarter zip payments: the amount must be a merch total AND match a recent website order.
+    //    Anything else (game fees, other payments) is ignored: no invoice, no email, no log.
+    const merchAmount = paid > 0 && paid <= PRODUCT.price * 5 && paid % PRODUCT.price === 0;
+    if (!merchAmount) return;
     const order = findOrder_(phone, email);
+    if (!order) {
+      MailApp.sendEmail(SELLER.email, `DPL merch: check payment ${paymentId}`,
+        `Payment \u20b9${paid} from ${(p.notes && (p.notes.name || p.notes.Name)) || 'unknown'} (${phone || 'no phone'}, ${email || 'no email'}) ` +
+        `looks like a quarter zip amount but matches no website order (by phone/email). No invoice was sent.\n` +
+        `If it IS a quarter zip order, reply to Claude with these details to invoice it by hand; if it's a game payment, ignore this.`);
+      return;
+    }
     const items = order ? order.items : [{ size: '\u2014', qty: Math.max(1, Math.round(paid / PRODUCT.price)) }];
     const qty = items.reduce((a, i) => a + Number(i.qty || 0), 0);
     const name = (order && order.name) || (p.notes && (p.notes.name || p.notes.Name)) || 'Customer';
@@ -142,7 +152,8 @@ function sb_(method, path, payload) {
   return JSON.parse(r.getContentText() || '[]');
 }
 function findOrder_(phone, email) {
-  const tryQ = q => sb_('get', 'merch_orders?status=eq.awaiting_payment&' + q + '&order=created_at.desc&limit=1')[0];
+  const since = new Date(Date.now() - 3 * 864e5).toISOString();   // only orders started in the last 3 days
+  const tryQ = q => sb_('get', 'merch_orders?status=eq.awaiting_payment&created_at=gte.' + encodeURIComponent(since) + '&' + q + '&order=created_at.desc&limit=1')[0];
   return (phone && tryQ('phone=eq.' + encodeURIComponent(phone))) || (email && tryQ('email=ilike.' + encodeURIComponent(email))) || null;
 }
 function markPaid_(id, paymentId, invoiceNo) {
