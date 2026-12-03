@@ -4,9 +4,9 @@
 const PRICES: Record<string, { name: string; price: number }> = {
   "league-hoodie": { name: "The League Hoodie", price: 2000 },
 };
-const SIZES = ["S", "M", "L", "XL", "XXL"];
+const SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 // Stock per size (keep in step with STOCK in shop/shop.js). Paid orders count against it.
-const STOCK: Record<string, number> = { S: 10, M: 10, L: 10, XL: 0, XXL: 10 };
+const STOCK: Record<string, number> = { XS: 0, S: 12, M: 16, L: 20, XL: 0, XXL: 1 };
 const SHIPPING = { courier: 99, freeOver: 2999 };
 const cors = {
   "Access-Control-Allow-Origin": "*",
