@@ -94,7 +94,7 @@ function handlePayment_(paymentId, entity) {
                   items, qty, interstate };
     const pdf = invoicePdf_(inv);
 
-    if (order) markPaid_(order.id, paymentId, invoiceNo);
+    if (order) { markPaid_(order.id, paymentId, invoiceNo); try { syncOrders(); } catch (e) {} }
 
     // 4. email
     const to = inv.email;
@@ -225,4 +225,26 @@ function testInvoice() {
                 items: [{ size: 'M', qty: 1 }, { size: 'L', qty: 1 }], qty: 2, interstate: false };
   GmailApp.sendEmail(SELLER.email, 'DPL merch: sample invoice', emailText_(inv), { htmlBody: emailHtml_(inv), attachments: [invoicePdf_(inv)], name: SELLER.brand });
   console.log('Sample sent to ' + SELLER.email);
+}
+
+// ---------- Orders tab: a copy of every Supabase merch_orders row ----------
+// Run syncOrders() once to fill it, then syncEvery5Min() once to keep it fresh automatically.
+function syncOrders() {
+  const rows = sb_('get', 'merch_orders?select=*&order=created_at.desc');
+  const ss = sheet_().getParent();
+  const tab = ss.getSheetByName('Orders') || ss.insertSheet('Orders');
+  const sizes = items => (items || []).map(i => i.size + ' x ' + i.qty).join(', ');
+  const data = [['Created', 'Order ref', 'Status', 'Name', 'Phone', 'Email', 'Items', 'Qty', 'Total', 'Delivery', 'Address', 'PIN', 'Notes']]
+    .concat(rows.map(r => [new Date(r.created_at), r.ref, r.status, r.name, r.phone, r.email, sizes(r.items),
+      (r.items || []).reduce((a, i) => a + Number(i.qty || 0), 0), r.total, r.delivery, r.address, r.pin, r.notes]));
+  tab.clearContents();
+  tab.getRange('E:E').setNumberFormat('@');   // keep phone numbers as text
+  tab.getRange(1, 1, data.length, data[0].length).setValues(data);
+  tab.setFrozenRows(1);
+  console.log(rows.length + ' orders copied to ' + ss.getUrl() + ' (Orders tab)');
+}
+function syncEvery5Min() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'syncOrders').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('syncOrders').timeBased().everyMinutes(5).create();
+  console.log('Orders tab will refresh every 5 minutes.');
 }
