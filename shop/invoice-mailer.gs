@@ -46,6 +46,7 @@ function prop_(k) { const v = props_().getProperty(k); if (!v) throw new Error('
 // ---------- webhook ----------
 function doPost(e) {
   try {
+    if (e && e.parameter && e.parameter.notify) return out_(addToWaitlist_(e.postData && e.postData.contents));
     if (!e || !e.parameter || e.parameter.key !== prop_('WEBHOOK_KEY')) return out_('forbidden');
     const body = JSON.parse(e.postData.contents);
     if (body.event !== 'payment.captured') return out_('ignored');
@@ -277,4 +278,16 @@ function takeStock_(items) {
 }
 function doGet() {
   return ContentService.createTextOutput(JSON.stringify(readStock_())).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------- Waitlist tab: "Notify me" requests for sold-out sizes (sent by the shop page) ----------
+function addToWaitlist_(raw) {
+  const d = JSON.parse(raw || '{}');
+  const size = String(d.size || '').trim().slice(0, 5), contact = String(d.contact || '').trim().slice(0, 120);
+  if (!(size in START_STOCK) || !/^(\S+@\S+\.\S+|[0-9+ ]{10,15})$/.test(contact)) return 'invalid';
+  const ss = sheet_().getParent();
+  let tab = ss.getSheetByName('Waitlist');
+  if (!tab) { tab = ss.insertSheet('Waitlist'); tab.appendRow(['Time', 'Size', 'Phone or email']); tab.setFrozenRows(1); tab.getRange('C:C').setNumberFormat('@'); }
+  tab.appendRow([new Date(), size, contact]);
+  return 'ok';
 }

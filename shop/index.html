@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shop.css?v=15">
+<link rel="stylesheet" href="shop.css?v=16">
 </head>
 <body>
 <header>
@@ -39,6 +39,12 @@
       <div class="swatches" id="swatches" role="group" aria-label="Colour"></div>
       <p class="lbl">Size</p>
       <div class="sizes" id="sizes" role="group" aria-label="Size"></div>
+      <form class="notify" id="notify" hidden novalidate>
+        <p><span id="nSize"></span> is sold out</p>
+        <input id="nContact" inputmode="email" autocomplete="email" placeholder="Mobile number or email" aria-label="Mobile number or email">
+        <p class="err" id="nErr" role="alert"></p>
+        <button id="nBtn">Notify me</button>
+      </form>
       <div class="buy">
         <button class="add" id="add" disabled><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Select a size</span></button>
       </div>
@@ -71,7 +77,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const p = PRODUCTS[0];
-let img = 0, size = null;
+let img = 0, size = null, wish = null;
 
 function showImg(i) {
   img = (i + p.images.length) % p.images.length;
@@ -103,14 +109,28 @@ if (size && !(STOCK[size] > 0)) size = null;
 $('add').disabled = !size; $('add').querySelector('span').textContent = size ? 'Add to cart' : 'Select a size';
 $('sizes').innerHTML = SIZES.map(s => STOCK[s] > 0
   ? `<button aria-pressed="${s === size}" data-size="${s}">${s}${STOCK[s] <= 3 ? `<small>Only ${STOCK[s]} left</small>` : ''}</button>`
-  : `<button class="soldout" disabled aria-label="${s}, sold out">${s}<small>Sold out</small></button>`).join('');
+  : `<button class="soldout" aria-pressed="${s === wish}" data-wish="${s}" aria-label="${s}, sold out. Notify me">${s}<small>Notify me</small></button>`).join('');
+$('sizes').querySelectorAll('button[data-wish]').forEach(b => b.onclick = () => {
+  $('sizes').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  wish = b.dataset.wish; size = null; $('add').disabled = true; $('add').querySelector('span').textContent = 'Select a size';
+  $('nSize').textContent = wish; $('nErr').textContent = ''; $('nBtn').disabled = false; $('nBtn').textContent = 'Notify me'; $('notify').hidden = false; $('nContact').focus();
+});
 $('sizes').querySelectorAll('button[data-size]').forEach(b => b.onclick = () => {
   $('sizes').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  size = b.dataset.size; $('add').disabled = false; $('add').querySelector('span').textContent = 'Add to cart';
+  size = b.dataset.size; $('add').disabled = false; $('add').querySelector('span').textContent = 'Add to cart'; wish = null; $('notify').hidden = true;
 });
 }
 renderSizes();
 stockReady.then(renderSizes);
+$('nContact').oninput = () => $('nErr').textContent = '';
+$('notify').onsubmit = e => {
+  e.preventDefault();
+  const v = $('nContact').value.trim(), digits = v.replace(/\D/g, '');
+  const ok = /^\S+@\S+\.\S+$/.test(v) || /^(91)?[6-9]\d{9}$/.test(digits);
+  if (!ok) { $('nErr').textContent = 'Enter a mobile number or email'; return; }
+  fetch(STOCK_URL + '?notify=1', { method: 'POST', mode: 'no-cors', body: JSON.stringify({ size: wish, contact: v.includes('@') ? v : digits.slice(-10) }) }).catch(() => {});
+  $('nBtn').disabled = true; $('nBtn').textContent = "Done. We'll let you know."; $('nContact').value = '';
+};
 $('add').onclick = () => { Bag.add(p.id, p.colours[0][0], size); openDrawer('bag'); };
 $('bagBtn').onclick = () => openDrawer('bag');
 showImg(0);
