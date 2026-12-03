@@ -13,8 +13,8 @@
 //   a. script.google.com → New project → paste this file. Sign in as the account that can send
 //      from hello@padelcollectiveindia.com (that account itself, or one with it as a "Send mail as" alias).
 //   b. Project Settings (gear) → Script Properties → add:
-//        RZP_KEY_ID          your Razorpay LIVE key id (rzp_live_…)
-//        RZP_KEY_SECRET      your Razorpay LIVE key secret
+//        RZP_KEY_ID          optional: Razorpay LIVE key id (rzp_live_…)
+//        RZP_KEY_SECRET      optional: Razorpay LIVE key secret (skip both if you don't have the secret)
 //        SUPABASE_URL        https://zruqzybdpniofxbcwuat.supabase.co
 //        SUPABASE_SERVICE_KEY  Supabase → Project Settings → API → service_role key
 //        WEBHOOK_KEY         any long random text you make up (also goes in the webhook URL)
@@ -49,9 +49,9 @@ function doPost(e) {
     if (!e || !e.parameter || e.parameter.key !== prop_('WEBHOOK_KEY')) return out_('forbidden');
     const body = JSON.parse(e.postData.contents);
     if (body.event !== 'payment.captured') return out_('ignored');
-    const id = body.payload && body.payload.payment && body.payload.payment.entity && body.payload.payment.entity.id;
-    if (!id) return out_('no payment');
-    handlePayment_(id);
+    const ent = body.payload && body.payload.payment && body.payload.payment.entity;
+    if (!ent || !ent.id) return out_('no payment');
+    handlePayment_(ent.id, ent);
     return out_('ok');
   } catch (err) {
     console.error(err);
@@ -61,15 +61,15 @@ function doPost(e) {
 }
 function out_(t) { return ContentService.createTextOutput(t); }
 
-function handlePayment_(paymentId) {
+function handlePayment_(paymentId, entity) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const sheet = sheet_();
     if (sheet.createTextFinder(paymentId).matchEntireCell(true).findNext()) return;   // already handled
 
-    // 1. confirm with Razorpay
-    const p = rzp_('payments/' + paymentId);
+    // 1. confirm with Razorpay (API check only if keys are set; otherwise trust the webhook, which is guarded by WEBHOOK_KEY)
+    const p = (props_().getProperty('RZP_KEY_SECRET') && rzp_('payments/' + paymentId)) || entity;
     if (p.status !== 'captured') return;
     const paid = p.amount / 100;
     const phone = String(p.contact || '').replace(/\D/g, '').slice(-10);
