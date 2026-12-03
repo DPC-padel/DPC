@@ -1,5 +1,5 @@
 // ============================================================
-//  DPL merch: payment → GST invoice email
+//  DPL merch: payment \u2192 GST invoice email
 //
 //  Razorpay calls this web app on every payment (webhook "payment.captured").
 //  It then:
@@ -10,17 +10,17 @@
 //    5. logs everything in the "DPL Merch Payments" Google Sheet
 //
 //  SETUP (once):
-//   a. script.google.com → New project → paste this file. Sign in as the account that can send
+//   a. script.google.com \u2192 New project \u2192 paste this file. Sign in as the account that can send
 //      from hello@padelcollectiveindia.com (that account itself, or one with it as a "Send mail as" alias).
-//   b. Project Settings (gear) → Script Properties → add:
-//        RZP_KEY_ID          optional: Razorpay LIVE key id (rzp_live_…)
+//   b. Project Settings (gear) \u2192 Script Properties \u2192 add:
+//        RZP_KEY_ID          optional: Razorpay LIVE key id (rzp_live_\u2026)
 //        RZP_KEY_SECRET      optional: Razorpay LIVE key secret (skip both if you don't have the secret)
 //        SUPABASE_URL        https://zruqzybdpniofxbcwuat.supabase.co
-//        SUPABASE_SERVICE_KEY  Supabase → Project Settings → API → service_role key
+//        SUPABASE_SERVICE_KEY  Supabase \u2192 Project Settings \u2192 API \u2192 service_role key
 //        WEBHOOK_KEY         any long random text you make up (also goes in the webhook URL)
 //   c. Run setup() once from the editor and allow the permissions it asks for.
-//   d. Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone → Deploy. Copy the URL.
-//   e. Razorpay (Live) → Account & Settings → Webhooks → Add new webhook:
+//   d. Deploy \u2192 New deployment \u2192 Web app \u2192 Execute as: Me, Who has access: Anyone \u2192 Deploy. Copy the URL.
+//   e. Razorpay (Live) \u2192 Account & Settings \u2192 Webhooks \u2192 Add new webhook:
 //        URL:    <web app URL>?key=<your WEBHOOK_KEY>
 //        Events: payment.captured
 //      (Razorpay asks for its own "secret" too; any text is fine, this script doesn't use it.)
@@ -77,7 +77,7 @@ function handlePayment_(paymentId, entity) {
 
     // 2. match the website order
     const order = findOrder_(phone, email);
-    const items = order ? order.items : [{ size: '—', qty: Math.max(1, Math.round(paid / PRODUCT.price)) }];
+    const items = order ? order.items : [{ size: '\u2014', qty: Math.max(1, Math.round(paid / PRODUCT.price)) }];
     const qty = items.reduce((a, i) => a + Number(i.qty || 0), 0);
     const name = (order && order.name) || (p.notes && (p.notes.name || p.notes.Name)) || 'Customer';
     const pin = (order && order.pin) || '';
@@ -101,20 +101,20 @@ function handlePayment_(paymentId, entity) {
     if (to) {
       const opts = { name: SELLER.brand, attachments: [pdf], bcc: SELLER.email, htmlBody: emailHtml_(inv), replyTo: SELLER.email };
       if (GmailApp.getAliases().indexOf(SELLER.email) >= 0) opts.from = SELLER.email;
-      GmailApp.sendEmail(to, `Your DPL order is confirmed · Invoice ${invoiceNo}`, emailText_(inv), opts);
+      GmailApp.sendEmail(to, `Your DPL order is confirmed \u00b7 Invoice ${invoiceNo}`, emailText_(inv), opts);
     }
     if (!to || !order || mismatch) {
       MailApp.sendEmail(SELLER.email, `DPL merch: check payment ${paymentId}`,
-        `Payment ₹${paid} from ${name} (${phone || 'no phone'}, ${email || 'no email'}).\n` +
+        `Payment \u20b9${paid} from ${name} (${phone || 'no phone'}, ${email || 'no email'}).\n` +
         (!order ? 'No matching website order found (match by phone/email failed).\n' : '') +
-        (mismatch ? `Website order ${order.ref} total was ₹${order.total}, paid ₹${paid}.\n` : '') +
+        (mismatch ? `Website order ${order.ref} total was \u20b9${order.total}, paid \u20b9${paid}.\n` : '') +
         (!to ? 'No customer email, invoice not sent; it is attached here.\n' : ''),
         { attachments: [pdf] });
     }
 
     // 5. log
     sheet.appendRow([new Date(), invoiceNo, paymentId, paid, name, phone, inv.email, inv.ref,
-      items.map(i => `${i.size} × ${i.qty}`).join(', '), inv.delivery, [inv.address, pin].filter(String).join(' '),
+      items.map(i => `${i.size} \u00d7 ${i.qty}`).join(', '), inv.delivery, [inv.address, pin].filter(String).join(' '),
       to ? 'emailed' : 'NOT emailed', mismatch ? 'AMOUNT MISMATCH' : (order ? 'matched' : 'NO ORDER')]);
   } finally {
     lock.releaseLock();
@@ -145,17 +145,17 @@ function findOrder_(phone, email) {
   return (phone && tryQ('phone=eq.' + encodeURIComponent(phone))) || (email && tryQ('email=ilike.' + encodeURIComponent(email))) || null;
 }
 function markPaid_(id, paymentId, invoiceNo) {
-  sb_('patch', 'merch_orders?id=eq.' + id, { status: 'paid', notes: `Razorpay ${paymentId} · Invoice ${invoiceNo}` });
+  sb_('patch', 'merch_orders?id=eq.' + id, { status: 'paid', notes: `Razorpay ${paymentId} \u00b7 Invoice ${invoiceNo}` });
 }
 
 // ---------- invoice ----------
-function money_(n) { return '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function money_(n) { return '\u20b9' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function invoicePdf_(inv) {
   const rate = PRODUCT.gstRate / 100;
   const unitTaxable = PRODUCT.price / (1 + rate);
   const rows = inv.items.map((i, k) => {
     const taxable = unitTaxable * i.qty;
-    return `<tr><td>${k + 1}</td><td>${PRODUCT.name}${i.size && i.size !== '—' ? ' – ' + i.size : ''}</td><td class="c">${PRODUCT.hsn}</td><td class="c">${i.qty}</td><td class="r">${money_(unitTaxable)}</td><td class="r">${money_(taxable)}</td></tr>`;
+    return `<tr><td>${k + 1}</td><td>${PRODUCT.name}${i.size && i.size !== '\u2014' ? ' \u2013 ' + i.size : ''}</td><td class="c">${PRODUCT.hsn}</td><td class="c">${i.qty}</td><td class="r">${money_(unitTaxable)}</td><td class="r">${money_(taxable)}</td></tr>`;
   }).join('') + `<tr><td>${inv.items.length + 1}</td><td>DPL Towel (free with hoodie)</td><td class="c">6302</td><td class="c">${inv.qty}</td><td class="r">${money_(0)}</td><td class="r">${money_(0)}</td></tr>`;
   const taxableTotal = inv.paid / (1 + rate);
   const gst = inv.paid - taxableTotal;
@@ -170,7 +170,7 @@ function invoicePdf_(inv) {
     th{background:#1f5136;color:#fff;font-weight:600;text-align:left} .muted{color:#666}
     .tot td{font-weight:700;font-size:12px}
   </style></head><body>
-    <table style="border:0"><tr><td style="border:0"><h1>Tax Invoice</h1><b>${SELLER.name}</b> · ${SELLER.brand}<br>${SELLER.address}<br>Phone ${SELLER.phone} · ${SELLER.email}<br>GSTIN ${SELLER.gstin} · State ${SELLER.state}</td>
+    <table style="border:0"><tr><td style="border:0"><h1>Tax Invoice</h1><b>${SELLER.name}</b> \u00b7 ${SELLER.brand}<br>${SELLER.address}<br>Phone ${SELLER.phone} \u00b7 ${SELLER.email}<br>GSTIN ${SELLER.gstin} \u00b7 State ${SELLER.state}</td>
       <td style="border:0" class="r">Invoice No. <b>${inv.invoiceNo}</b><br>Date ${Utilities.formatDate(inv.date, 'Asia/Kolkata', 'dd/MM/yyyy')}<br>Place of supply ${place}<br>Payment ${inv.paymentId}${inv.ref ? '<br>Order ' + inv.ref : ''}</td></tr></table>
     <table><tr><th>Bill to / Ship to</th></tr><tr><td><b>${inv.name}</b><br>${inv.phone ? 'Phone ' + inv.phone + '<br>' : ''}${inv.email ? inv.email + '<br>' : ''}${inv.delivery === 'delivery' ? (inv.address + ' ' + inv.pin) : 'Pickup at a DPC game'}</td></tr></table>
     <table><tr><th>#</th><th>Item</th><th>HSN</th><th>Qty</th><th>Rate (excl. GST)</th><th>Taxable value</th></tr>${rows}</table>
@@ -183,20 +183,20 @@ function invoicePdf_(inv) {
 
 function emailText_(inv) {
   return `Hi ${inv.name.split(' ')[0]},\n\nThank you! Your payment of ${money_(inv.paid)} is received.\n` +
-    `Order: ${inv.items.map(i => `${PRODUCT.name} – ${i.size} × ${i.qty}`).join(', ')} + free DPL towel\n` +
+    `Order: ${inv.items.map(i => `${PRODUCT.name} \u2013 ${i.size} \u00d7 ${i.qty}`).join(', ')} + free DPL towel\n` +
     (inv.delivery === 'delivery' ? (/^11/.test(inv.pin) ? 'Delivery: today, same day in Delhi.\n' : 'Delivery: within 5 business days.\n') : 'Pickup: at your next DPC game. We\'ll WhatsApp you when it\'s ready.\n') +
     `Your GST invoice ${inv.invoiceNo} is attached.\n\nDelhi Padel League\n${SELLER.email}`;
 }
 function emailHtml_(inv) {
-  const items = inv.items.map(i => `<li>${PRODUCT.name} – ${i.size} × ${i.qty}</li>`).join('');
+  const items = inv.items.map(i => `<li>${PRODUCT.name} \u2013 ${i.size} \u00d7 ${i.qty}</li>`).join('');
   const when = inv.delivery === 'delivery' ? (/^11/.test(inv.pin) ? 'Delivered <b>today</b> (same day in Delhi).' : 'Delivered within <b>5 business days</b>.') : 'Pick it up at your <b>next DPC game</b>. We\'ll WhatsApp you when it\'s ready.';
   return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1c1c1a;max-width:520px">
     <p style="font-size:18px;font-weight:700;margin:0 0 12px">Your order is confirmed.</p>
     <p>Hi ${inv.name.split(' ')[0]}, thank you! We've received your payment of <b>${money_(inv.paid)}</b>.</p>
-    <ul>${items}<li>DPL Towel – free</li></ul>
+    <ul>${items}<li>DPL Towel \u2013 free</li></ul>
     <p>${when}</p>
     <p>Your GST invoice <b>${inv.invoiceNo}</b> is attached.</p>
-    <p style="color:#666;font-size:12px">Delhi Padel League · ${SELLER.name}<br>${SELLER.email}</p></div>`;
+    <p style="color:#666;font-size:12px">Delhi Padel League \u00b7 ${SELLER.name}<br>${SELLER.email}</p></div>`;
 }
 
 // ---------- sheet + helpers ----------
@@ -216,7 +216,7 @@ function setup() {
   const s = sheet_();
   if (!props_().getProperty('NEXT_INVOICE')) props_().setProperty('NEXT_INVOICE', '1');
   GmailApp.getAliases();
-  console.log('Ready. Log sheet: ' + s.getParent().getUrl() + ' · next invoice ' + PREFIX + String(props_().getProperty('NEXT_INVOICE')).padStart(4, '0'));
+  console.log('Ready. Log sheet: ' + s.getParent().getUrl() + ' \u00b7 next invoice ' + PREFIX + String(props_().getProperty('NEXT_INVOICE')).padStart(4, '0'));
 }
 // Emails a sample invoice to hello@ without using a real number or touching Supabase.
 function testInvoice() {
