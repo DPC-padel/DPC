@@ -3,7 +3,7 @@
 //
 //  Razorpay calls this web app on every payment (webhook "payment.captured").
 //  It then:
-//    1. confirms the payment with Razorpay's API (status captured, real amount)
+//    1. reads the payment (checked with Razorpay's API too if RZP keys are set)
 //    2. finds the customer's order in Supabase merch_orders (by phone, then email) and marks it paid
 //    3. makes a GST invoice PDF numbered DPCM-0001, DPCM-0002, ...
 //    4. emails it to the customer (copy to hello@padelcollectiveindia.com)
@@ -212,7 +212,7 @@ function sheet_() {
   return ss.getActiveSheet();
 }
 function setup() {
-  ['RZP_KEY_ID', 'RZP_KEY_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'WEBHOOK_KEY'].forEach(prop_);
+  ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'WEBHOOK_KEY'].forEach(prop_);
   const s = sheet_();
   if (!props_().getProperty('NEXT_INVOICE')) props_().setProperty('NEXT_INVOICE', '1');
   GmailApp.getAliases();
