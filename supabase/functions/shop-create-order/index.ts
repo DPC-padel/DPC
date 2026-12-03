@@ -2,9 +2,11 @@
 // Secrets (Supabase → Edge Functions → Secrets): RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 const PRICES: Record<string, { name: string; price: number }> = {
-  "league-hoodie": { name: "The League Hoodie", price: 2999 },
+  "league-hoodie": { name: "The League Hoodie", price: 2000 },
 };
 const SIZES = ["S", "M", "L", "XL", "XXL"];
+// Stock per size (keep in step with STOCK in shop/shop.js). Paid orders count against it.
+const STOCK: Record<string, number> = { S: 10, M: 10, L: 10, XL: 0, XXL: 10 };
 const SHIPPING = { courier: 99, freeOver: 2999 };
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -25,6 +27,17 @@ Deno.serve(async (req) => {
       if (!p || !SIZES.includes(i.size) || !(qty >= 1 && qty <= 10)) throw new Error("bad item");
       return { id: i.id, name: p.name, size: i.size, qty, price: p.price, total: p.price * qty };
     });
+    // Stock: what's left = STOCK minus sizes already in paid orders.
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const paid = await (await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/shop_orders?status=in.(paid,fulfilled)&select=items`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })).json();
+    const sold: Record<string, number> = {};
+    for (const o of Array.isArray(paid) ? paid : []) for (const l of o.items || []) sold[l.size] = (sold[l.size] || 0) + l.qty;
+    const want: Record<string, number> = {};
+    for (const l of lines) want[l.size] = (want[l.size] || 0) + l.qty;
+    for (const sz in want) {
+      const left = (STOCK[sz] ?? 0) - (sold[sz] || 0);
+      if (want[sz] > left) return json({ error: left > 0 ? `Only ${left} left in ${sz}. Lower the quantity and try again.` : `${sz} is sold out. Pick another size.` }, 409);
+    }
     const name = String(customer?.name || "").trim().slice(0, 80);
     const phone = String(customer?.phone || "").replace(/\D/g, "").slice(-10);
     const email = String(customer?.email || "").trim().slice(0, 120);
