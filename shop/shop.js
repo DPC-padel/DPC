@@ -9,7 +9,7 @@ const PRODUCTS = [
 const FREEBIE = 'DPL Towel';
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 // Stock per size. Keep in step with STOCK in supabase/functions/shop-create-order.
-const STOCK = { XS: 0, S: 12, M: 16, L: 20, XL: 0, XXL: 1 };
+const STOCK = { XS: 0, S: 12, M: 16, L: 20, XL: 0, XXL: 0 };
 const SHIPPING = { courier: 0, freeOver: 0 };
 // Payment happens on this Razorpay Payment Page after the details are saved to Supabase.
 const PAY_LINK = 'https://rzp.io/rzp/bDoKifH';
