@@ -94,7 +94,7 @@ function handlePayment_(paymentId, entity) {
                   items, qty, interstate };
     const pdf = invoicePdf_(inv);
 
-    if (order) { markPaid_(order.id, paymentId, invoiceNo); try { syncOrders(); } catch (e) {} }
+    if (order) { markPaid_(order.id, paymentId, invoiceNo); try { takeStock_(items); } catch (e) {} try { syncOrders(); } catch (e) {} }
 
     // 4. email
     const to = inv.email;
@@ -247,4 +247,34 @@ function syncEvery5Min() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'syncOrders').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('syncOrders').timeBased().everyMinutes(5).create();
   console.log('Orders tab will refresh every 5 minutes.');
+}
+
+// ---------- Stock tab: the website reads it (doGet), each paid order takes from it ----------
+// Edit the "Left" column by hand any time (restock, offline sales). The website shows it within a minute.
+const START_STOCK = { XS: 0, S: 12, M: 16, L: 20, XL: 0, XXL: 0 };
+function stockTab_() {
+  const ss = sheet_().getParent();
+  let tab = ss.getSheetByName('Stock');
+  if (!tab) {
+    tab = ss.insertSheet('Stock');
+    tab.getRange(1, 1, 1, 2).setValues([['Size', 'Left']]);
+    tab.getRange(2, 1, 6, 2).setValues(Object.keys(START_STOCK).map(k => [k, START_STOCK[k]]));
+    tab.setFrozenRows(1);
+  }
+  return tab;
+}
+function readStock_() {
+  const out = {};
+  stockTab_().getDataRange().getValues().slice(1).forEach(r => { if (r[0]) out[String(r[0]).trim()] = Math.max(0, Number(r[1]) || 0); });
+  return out;
+}
+function takeStock_(items) {
+  const tab = stockTab_(), rows = tab.getDataRange().getValues();
+  items.forEach(i => {
+    const k = rows.findIndex((r, n) => n > 0 && String(r[0]).trim() === i.size);
+    if (k > 0) { rows[k][1] = Math.max(0, Number(rows[k][1]) - Number(i.qty || 0)); tab.getRange(k + 1, 2).setValue(rows[k][1]); }
+  });
+}
+function doGet() {
+  return ContentService.createTextOutput(JSON.stringify(readStock_())).setMimeType(ContentService.MimeType.JSON);
 }

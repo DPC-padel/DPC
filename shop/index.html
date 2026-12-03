@@ -67,7 +67,7 @@
   </div>
 </footer>
 
-<script src="shop.js?v=16"></script>
+<script src="shop.js?v=17"></script>
 <script>
 const $ = id => document.getElementById(id);
 const p = PRODUCTS[0];
@@ -98,13 +98,19 @@ $('pPrice').textContent = rupees(p.price);
 $('pDesc').textContent = p.desc;
 $('pColour').textContent = p.colours[0][0];
 $('swatches').innerHTML = p.colours.map(c => `<button style="background:${c[1]}" aria-label="${c[0]}" aria-pressed="true"></button>`).join('');
+function renderSizes() {
+if (size && !(STOCK[size] > 0)) size = null;
+$('add').disabled = !size; $('add').querySelector('span').textContent = size ? 'Add to cart' : 'Select a size';
 $('sizes').innerHTML = SIZES.map(s => STOCK[s] > 0
-  ? `<button aria-pressed="false" data-size="${s}">${s}${STOCK[s] <= 3 ? `<small>Only ${STOCK[s]} left</small>` : ''}</button>`
+  ? `<button aria-pressed="${s === size}" data-size="${s}">${s}${STOCK[s] <= 3 ? `<small>Only ${STOCK[s]} left</small>` : ''}</button>`
   : `<button class="soldout" disabled aria-label="${s}, sold out">${s}<small>Sold out</small></button>`).join('');
 $('sizes').querySelectorAll('button[data-size]').forEach(b => b.onclick = () => {
   $('sizes').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
   size = b.dataset.size; $('add').disabled = false; $('add').querySelector('span').textContent = 'Add to cart';
 });
+}
+renderSizes();
+stockReady.then(renderSizes);
 $('add').onclick = () => { Bag.add(p.id, p.colours[0][0], size); openDrawer('bag'); };
 $('bagBtn').onclick = () => openDrawer('bag');
 showImg(0);

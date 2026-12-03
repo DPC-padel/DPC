@@ -10,6 +10,9 @@ const FREEBIE = 'DPL Towel';
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 // Stock per size. Keep in step with STOCK in supabase/functions/shop-create-order.
 const STOCK = { XS: 0, S: 12, M: 16, L: 20, XL: 0, XXL: 0 };
+// Live stock from the "Stock" tab of the DPL Merch Payments sheet (Apps Script web app). STOCK above is the fallback.
+const STOCK_URL = 'https://script.google.com/macros/s/AKfycbxq--Oo1_U_Mbx5rQxH95QuqHWkarrxLvsDo_vUclQz3HuLoHLfgmiBxRWSJ2717tFr/exec';
+const stockReady = fetch(STOCK_URL).then(r => r.json()).then(s => { SIZES.forEach(k => { if (k in s) STOCK[k] = s[k]; }); }).catch(() => {});
 const SHIPPING = { courier: 0, freeOver: 0 };
 // Payment happens on this Razorpay Payment Page after the details are saved to Supabase.
 const PAY_LINK = 'https://rzp.io/rzp/bDoKifH';
