@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shop.css?v=16">
+<link rel="stylesheet" href="shop.css?v=17">
 </head>
 <body>
 <header>
@@ -46,7 +46,7 @@
         <button id="nBtn">Notify me</button>
       </form>
       <div class="buy">
-        <button class="add" id="add" disabled><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Select a size</span></button>
+        <button class="add" id="add"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Add to bag</span></button>
       </div>
       <p class="msg" id="msg" role="status"></p>
       <details class="more" open><summary>Details</summary>
@@ -73,7 +73,7 @@
   </div>
 </footer>
 
-<script src="shop.js?v=18"></script>
+<script src="shop.js?v=19"></script>
 <script>
 const $ = id => document.getElementById(id);
 const p = PRODUCTS[0];
@@ -104,20 +104,23 @@ $('pPrice').textContent = rupees(p.price);
 $('pDesc').textContent = p.desc;
 $('pColour').textContent = p.colours[0][0];
 $('swatches').innerHTML = p.colours.map(c => `<button style="background:${c[1]}" aria-label="${c[0]}" aria-pressed="true"></button>`).join('');
+// One label for the main button: Add to bag, or In your bag once that size is in it.
+const inBag = () => size && Bag.load().some(x => x.id === p.id && x.size === size);
+function setAdd() { $('msg').textContent = ''; $('add').disabled = false; $('add').querySelector('span').textContent = inBag() ? 'In your bag · View bag' : 'Add to bag'; }
 function renderSizes() {
 if (size && !(STOCK[size] > 0)) size = null;
-$('add').disabled = !size; $('add').querySelector('span').textContent = size ? 'Add to cart' : 'Select a size';
+setAdd();
 $('sizes').innerHTML = SIZES.map(s => STOCK[s] > 0
   ? `<button aria-pressed="${s === size}" data-size="${s}">${s}${STOCK[s] <= 3 ? `<small>Only ${STOCK[s]} left</small>` : ''}</button>`
   : `<button class="soldout" aria-pressed="${s === wish}" data-wish="${s}" aria-label="${s}, sold out. Notify me">${s}<small>Notify me</small></button>`).join('');
 $('sizes').querySelectorAll('button[data-wish]').forEach(b => b.onclick = () => {
   $('sizes').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  wish = b.dataset.wish; size = null; $('add').disabled = true; $('add').querySelector('span').textContent = 'Select a size';
+  wish = b.dataset.wish; size = null; setAdd();
   $('nSize').textContent = wish; $('nErr').textContent = ''; $('nBtn').disabled = false; $('nBtn').textContent = 'Notify me'; $('notify').hidden = false; $('nContact').focus();
 });
 $('sizes').querySelectorAll('button[data-size]').forEach(b => b.onclick = () => {
   $('sizes').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  size = b.dataset.size; $('add').disabled = false; $('add').querySelector('span').textContent = 'Add to cart'; wish = null; $('notify').hidden = true;
+  size = b.dataset.size; wish = null; $('notify').hidden = true; setAdd();
 });
 }
 renderSizes();
@@ -129,10 +132,15 @@ $('notify').onsubmit = e => {
   const ok = /^\S+@\S+\.\S+$/.test(v) || /^(91)?[6-9]\d{9}$/.test(digits);
   if (!ok) { $('nErr').textContent = 'Enter a mobile number or email'; return; }
   fetch(STOCK_URL + '?notify=1', { method: 'POST', mode: 'no-cors', body: JSON.stringify({ size: wish, contact: v.includes('@') ? v : digits.slice(-10) }) }).catch(() => {});
-  $('nBtn').disabled = true; $('nBtn').textContent = "Done. We'll let you know."; $('nContact').value = '';
+  $('nBtn').disabled = true; $('nBtn').textContent = "You're on the list"; $('nContact').value = '';
 };
-$('add').onclick = () => { Bag.add(p.id, p.colours[0][0], size); openDrawer(); };
+$('add').onclick = () => {
+  if (!size) { $('msg').textContent = wish ? 'This size is sold out. Pick another size.' : 'Select a size first.'; $('sizes').querySelector('button[data-size]')?.focus(); return; }
+  Bag.add(p.id, p.colours[0][0], size); openDrawer(); setAdd();
+};
 $('bagBtn').onclick = () => openDrawer();
+document.addEventListener('bag-change', setAdd);
+if (location.hash === '#bag') openDrawer();
 showImg(0);
 </script>
 </body>

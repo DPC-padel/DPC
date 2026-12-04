@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shop.css?v=16">
+<link rel="stylesheet" href="shop.css?v=17">
 </head>
 <body>
 <header>
@@ -22,7 +22,7 @@
 
 <main class="wrap" id="main"></main>
 
-<script src="shop.js?v=18"></script>
+<script src="shop.js?v=19"></script>
 <script>
 const $ = id => document.getElementById(id);
 const main = $('main');
@@ -41,7 +41,7 @@ function summaryHTML(lines, t, editable) {
       <div class="lmeta"><p class="lname">${esc(l.p.name)}</p><p class="lsub">${esc(l.colour)} · ${esc(l.size)} · Qty ${l.qty}</p></div>
       <div class="lprice">${rupees(l.total)}</div></div>`).join('')}
     <div class="line free"><div class="thumb gift" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 4 8 4a2 2 0 0 0 0 4h4zm0 0s1.5-4 4-4a2 2 0 0 1 0 4h-4z"/></svg></div><div class="lmeta"><p class="lname">${FREEBIE}</p><p class="lsub">Free with every quarter zip · Qty ${lines.reduce((a, l) => a + l.qty, 0)}</p></div><div class="lprice">Free</div></div>
-    ${editable ? '<p style="margin-top:10px;font-size:13px"><a href="index.html" style="text-decoration:underline">Edit bag</a></p>' : ''}
+    ${editable ? '<p style="margin-top:10px;font-size:13px"><a href="index.html#bag" style="text-decoration:underline">Change size or quantity</a></p>' : ''}
     <div class="sum"><div><span>Subtotal</span><span>${rupees(t.sub)}</span></div>
       <div><span>Delivery</span><span id="shipVal">${t.ship ? rupees(t.ship) : 'Free'}</span></div>
       <div class="tot"><span>Total <small>incl. ${rupees(t.gst)} GST</small></span><span id="totVal">${rupees(t.total)}</span></div></div></div>`;
@@ -118,7 +118,7 @@ function renderCheckout() {
       const el = f.querySelector('input,textarea');
       if (el.required && !el.checkValidity()) { f.classList.add('bad'); first = first || el; } else f.classList.remove('bad');
     });
-    if (first) { first.focus(); first.scrollIntoView({ block: 'center', behavior: 'smooth' }); $('payMsg').textContent = 'Check the highlighted fields.'; return; }
+    if (first) { first.focus(); first.scrollIntoView({ block: 'center', behavior: 'smooth' }); $('payMsg').textContent = 'Fix the highlighted fields to continue.'; return; }
     saveAndPay(form, totals(method()));
   });
 }
@@ -142,7 +142,7 @@ async function saveAndPay(form, t) {
   try {
     const r = await fetch(`${SB.url}/rest/v1/merch_orders`, { method: 'POST', headers: { apikey: SB.key, Authorization: `Bearer ${SB.key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) });
     saved = r.ok;
-    if (!r.ok && r.status === 400) { btn.disabled = false; btn.textContent = label; msg.textContent = 'Please check your mobile number, email and PIN code.'; return; }
+    if (!r.ok && r.status === 400) { btn.disabled = false; btn.textContent = label; msg.textContent = 'Check your mobile number, email and PIN code.'; return; }
   } catch (e) {}
   if (!saved) window.DPC?.report?.('Shop: merch order not saved', new Error(ref));
   try { localStorage.setItem('dpcShopLastOrder', JSON.stringify(row)); } catch (e) {}

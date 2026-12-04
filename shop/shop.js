@@ -36,7 +36,7 @@ function thumb(p) { return `<img src="img/${p.images[0][0]}" alt="" loading="laz
 const Bag = {
   key: 'dpcShopBag',
   load() { try { return JSON.parse(localStorage.getItem(this.key)) || []; } catch (e) { return []; } },
-  save(items) { try { localStorage.setItem(this.key, JSON.stringify(items)); } catch (e) {} renderBagCount(); },
+  save(items) { try { localStorage.setItem(this.key, JSON.stringify(items)); } catch (e) {} renderBagCount(); document.dispatchEvent(new Event('bag-change')); },
   add(id, colour, size) {
     const items = this.load(), hit = items.find(x => x.id === id && x.colour === colour && x.size === size);
     this.limitHit = false;
@@ -51,7 +51,11 @@ const Bag = {
   subtotal() { return this.lines().reduce((a, l) => a + l.total, 0); },
   count() { return this.load().reduce((a, x) => a + x.qty, 0); },
 };
-function renderBagCount() { const el = document.getElementById('bagCount'); if (el) el.textContent = Bag.count() || ''; }
+function renderBagCount() {
+  const n = Bag.count(), el = document.getElementById('bagCount'), btn = document.getElementById('bagBtn');
+  if (el) el.textContent = n || '';
+  if (btn) btn.setAttribute('aria-label', n ? `Bag, ${n} item${n > 1 ? 's' : ''}` : 'Bag, empty');
+}
 
 // ---- bag drawer ----
 function openDrawer() {
@@ -86,7 +90,7 @@ function renderDrawer() {
   const sub = Bag.subtotal();
   foot.innerHTML = `${Bag.limitHit ? `<p class="fine-note" style="color:#b8423a;margin-bottom:8px">Up to ${MAX_PER_ORDER} quarter zips per order.</p>` : ''}<div class="sumrow"><span>Subtotal</span><b>${rupees(sub)}</b></div>
     <p class="fine-note">Prices include GST. Free pickup at DPC games, free delivery: same day in Delhi, 5 business days across India.</p>
-    <a class="btn-dark" href="checkout.html">Checkout</a><button class="btn-light" data-close>Keep shopping</button>`;
+    <a class="btn-dark" href="checkout.html">Checkout · ${rupees(sub)}</a><button class="btn-light" data-close>Keep shopping</button>`;
   body.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const items = Bag.load(), i = +b.dataset.q; Bag.setQty(i, items[i].qty + +b.dataset.d); renderDrawer(); });
   body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { Bag.setQty(+b.dataset.rm, 0); renderDrawer(); });
 }

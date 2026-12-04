@@ -299,3 +299,4 @@ a.add[aria-disabled="true"]{opacity:.5;cursor:default}
 .sizes button small{display:block;font-size:9px;color:#b8423a;font-weight:600;line-height:1}
 .sizes button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .pick{list-style:none;display:grid;gap:6px;margin-top:10px;font-size:16px}
+@media (max-width:480px){.sizes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.sizes button{min-width:0;padding:0 2px}.sizes button small{font-size:9px;white-space:nowrap}}
