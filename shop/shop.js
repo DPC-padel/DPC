@@ -1,5 +1,4 @@
-// DPC shop: products, the photographed-tee renderer, and the bag (saved in this browser).
-// Names, prices, colours and descriptions are placeholders until the real Drop 01 line-up is confirmed.
+// DPL shop: the product, stock, payment links and the bag (saved in this browser).
 const PRODUCTS = [
   { id: 'league-hoodie', name: 'The League Quarter Zip', price: 2000, tag: 'Season One',
     desc: 'A cream quarter-zip with Delhi Padel League in script across the chest, the crest on the left, and the full India Gate crest printed big across the back. Made for Season One, worn long after it.',
@@ -8,7 +7,7 @@ const PRODUCTS = [
 ];
 const FREEBIE = 'DPL Towel';
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-// Stock per size. Keep in step with STOCK in supabase/functions/shop-create-order.
+// Fallback stock per size, used only if the Stock tab of the merch sheet can't be read.
 const STOCK = { XS: 0, S: 12, M: 16, L: 20, XL: 0, XXL: 0 };
 // Live stock from the "Stock" tab of the DPL Merch Payments sheet (Apps Script web app). STOCK above is the fallback.
 const STOCK_URL = 'https://script.google.com/macros/s/AKfycbxq--Oo1_U_Mbx5rQxH95QuqHWkarrxLvsDo_vUclQz3HuLoHLfgmiBxRWSJ2717tFr/exec';
@@ -16,9 +15,9 @@ const stockReady = fetch(STOCK_URL).then(r => r.json()).then(s => { SIZES.forEac
 const SHIPPING = { courier: 0, freeOver: 0 };
 // Payment happens on this Razorpay Payment Page after the details are saved to Supabase.
 const PAY_LINK = 'https://rzp.io/rzp/bDoKifH';
-// One Razorpay link per order total (fill these in as the links arrive). A total with no link uses PAY_LINK.
+// One Razorpay link per order total. A total with no link uses PAY_LINK.
 const PAY_LINKS = {
-  2000: 'https://rzp.io/rzp/bDoKifH',
+  2000: PAY_LINK,
   4000: 'https://rzp.io/rzp/qbe2iNn9',
   6000: 'https://rzp.io/rzp/xB5d3By',
   8000: 'https://rzp.io/rzp/dyb7JTIH',
@@ -40,9 +39,10 @@ const Bag = {
   save(items) { try { localStorage.setItem(this.key, JSON.stringify(items)); } catch (e) {} renderBagCount(); },
   add(id, colour, size) {
     const items = this.load(), hit = items.find(x => x.id === id && x.colour === colour && x.size === size);
-    if (items.reduce((a, x) => a + x.qty, 0) >= MAX_PER_ORDER) { this.limitHit = true; return; }
     this.limitHit = false;
-    if (hit) hit.qty = Math.min(hit.qty + 1, STOCK[size] ?? 10); else items.push({ id, colour, size, qty: 1 });
+    if (hit) return;   // already in the bag: just show it (more with + in the bag)
+    if (items.reduce((a, x) => a + x.qty, 0) >= MAX_PER_ORDER) { this.limitHit = true; return; }
+    items.push({ id, colour, size, qty: 1 });
     this.save(items);
   },
   setQty(i, qty) { const items = this.load(); const others = items.reduce((a, x, k) => a + (k === i ? 0 : x.qty), 0); this.limitHit = qty > items[i].qty && others + qty > MAX_PER_ORDER; if (qty < 1) items.splice(i, 1); else items[i].qty = Math.min(qty, STOCK[items[i].size] ?? 10, MAX_PER_ORDER - others); this.save(items); },
@@ -54,9 +54,7 @@ const Bag = {
 function renderBagCount() { const el = document.getElementById('bagCount'); if (el) el.textContent = Bag.count() || ''; }
 
 // ---- bag drawer ----
-let drawerMode = 'bag';
-function openDrawer(mode = 'bag') {
-  drawerMode = mode;
+function openDrawer() {
   let d = document.getElementById('drawer');
   if (!d) {
     d = document.createElement('div');
@@ -75,10 +73,9 @@ function openDrawer(mode = 'bag') {
 }
 function closeDrawer() { const d = document.getElementById('drawer'); if (d) d.classList.remove('on'); document.body.style.overflow = ''; }
 function renderDrawer() {
-  document.getElementById('dTitle').textContent = drawerMode === 'saved' ? 'Saved' : 'Your bag';
-  if (drawerMode === 'saved') return renderSaved();
+  document.getElementById('dTitle').textContent = 'Your bag';
   const lines = Bag.lines(), body = document.getElementById('dBody'), foot = document.getElementById('dFoot');
-  if (!lines.length) { body.innerHTML = '<div class="empty"><p class="serif">Your bag is empty.</p><p>Pick a tee and a size to get started.</p></div>'; foot.innerHTML = '<button class="btn-dark" data-close>Keep shopping</button>'; return; }
+  if (!lines.length) { body.innerHTML = '<div class="empty"><p class="serif">Your bag is empty.</p><p>Pick a size to get started.</p></div>'; foot.innerHTML = '<button class="btn-dark" data-close>Keep shopping</button>'; return; }
   body.innerHTML = lines.map((l, i) => `<div class="line">
     <div class="thumb">${thumb(l.p)}</div>
     <div class="lmeta"><p class="lname">${esc(l.p.name)}</p><p class="lsub">${esc(l.colour)} · ${esc(l.size)}</p>
@@ -93,25 +90,4 @@ function renderDrawer() {
   body.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const items = Bag.load(), i = +b.dataset.q; Bag.setQty(i, items[i].qty + +b.dataset.d); renderDrawer(); });
   body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { Bag.setQty(+b.dataset.rm, 0); renderDrawer(); });
 }
-// ---- saved (wishlist) ----
-const Saved = {
-  key: 'dpcShopSaved',
-  load() { try { return JSON.parse(localStorage.getItem(this.key)) || []; } catch (e) { return []; } },
-  has(id) { return this.load().includes(id); },
-  toggle(id) { const l = this.load(), i = l.indexOf(id); i < 0 ? l.unshift(id) : l.splice(i, 1); try { localStorage.setItem(this.key, JSON.stringify(l)); } catch (e) {} renderSavedCount(); document.dispatchEvent(new Event('saved-change')); return i < 0; },
-};
-function renderSavedCount() { const el = document.getElementById('savedCount'); if (el) el.textContent = Saved.load().length || ''; }
-function renderSaved() {
-  const body = document.getElementById('dBody'), foot = document.getElementById('dFoot');
-  const items = Saved.load().map(product).filter(Boolean);
-  if (!items.length) { body.innerHTML = '<div class="empty"><p class="serif">Nothing saved yet.</p><p>Tap the heart on any piece to keep it here.</p></div>'; foot.innerHTML = '<button class="btn-dark" data-close>Keep shopping</button>'; return; }
-  body.innerHTML = items.map(p => `<div class="line">
-    <a class="thumb" href="./#${p.id}" data-go>${thumb(p)}</a>
-    <div class="lmeta"><a class="lname" href="./#${p.id}" data-go>${esc(p.name)}</a><p class="lsub">${p.colours.map(c => c[0]).join(' · ')}</p>
-      <a class="btn-mini" href="./#${p.id}" data-go>Choose size</a></div>
-    <div class="lprice">${rupees(p.price)}<button class="rm" data-unsave="${p.id}">Remove</button></div></div>`).join('');
-  foot.innerHTML = `<p class="fine-note">${items.length} saved piece${items.length > 1 ? 's' : ''}. Saved on this device.</p><button class="btn-dark" data-close>Keep shopping</button>`;
-  body.querySelectorAll('[data-unsave]').forEach(b => b.onclick = () => { Saved.toggle(b.dataset.unsave); renderSaved(); });
-  body.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', closeDrawer));
-}
-document.addEventListener('DOMContentLoaded', () => { renderBagCount(); renderSavedCount(); });
+document.addEventListener('DOMContentLoaded', renderBagCount);
