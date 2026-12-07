@@ -593,7 +593,7 @@ function loadCache(phone){try{if(localStorage.getItem(CACHE_VER_KEY)!==CACHE_VER
 function hasPlayerData(p,m){return !!(p&&(p.rating!=null||p.ranking!=null||p.rank!=null||p.totalPoints!=null||p.points!=null||(m&&m.length)));}
 function clearDataCache(){[CACHE_PLAYER_KEY,CACHE_MATCHES_KEY,CACHE_AT_KEY,CACHE_PHONE_KEY].forEach(k=>localStorage.removeItem(k));}
 // venue string (from matches DB) → leaderboard_cache source key
-const BOARD_SOURCES={firstserve:'firstServe',breakpoint:'breakPoint',matchpoint:'matchPoint',noida:'noida'};
+const BOARD_SOURCES={firstserve:'firstServe',breakpoint:'breakPoint',netpositive:'netPositive',matchpoint:'matchPoint',noida:'noida'};
 async function fetchLeaderboardStats(name,venue){
   if(!name||!venue||!SUPABASE_READY)return null;
   const src=BOARD_SOURCES[String(venue).toLowerCase().replace(/\s+/g,'')];
@@ -603,19 +603,19 @@ async function fetchLeaderboardStats(name,venue){
     if(!res.ok)return null;
     const pl=(await res.json())?.[0]?.payload||{};
     // Each board stores its overall-ranking rows under a different key.
-    const list=pl.rankings||pl.breakPointOverall||pl.players||pl.data||[];
+    const list=pl.rankings||pl.breakPointOverall||pl.netPositiveOverall||pl.players||pl.data||[];
     const key=String(name).trim().toLowerCase();
     const nameOf=r=>String(r.Name??r.name??r.playerName??'').trim().toLowerCase();
     const matchesOf=r=>Number(r["Matches played"]??r.matches??r.MP??r.mp)||0;
     const rankOf=r=>Number(r.Ranking??r.ranking??r.Rank??r.rank)||0;
     const me=list.find(r=>nameOf(r)===key);
     if(!me)return null;
-    // Ranking mirrors the board: only players with >=2 matches. Break Point and First Serve
+    // Ranking mirrors the board: only players with >=2 matches. Break Point, Net Positive and First Serve
     // rank by Pts (equal Pts share a rank, as on the leaderboard); other boards by standing.
     let ranking=null;
     if(matchesOf(me)>=2){
       const qualified=list.filter(r=>matchesOf(r)>=2);
-      if(src==='breakPoint'||src==='firstServe'){
+      if(src==='breakPoint'||src==='firstServe'||src==='netPositive'){
         const ptsOf=r=>Math.round(Number(r.Score??r.score)||0);
         ranking=1+qualified.filter(r=>ptsOf(r)>ptsOf(me)).length;
       }else{

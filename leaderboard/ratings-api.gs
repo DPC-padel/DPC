@@ -2,26 +2,30 @@
 //  Delhi//PadelCollective — Ratings API (Rating&Ranking sheet)
 //
 //  Bound to the "Rating&Ranking" spreadsheet. Replaces, in one script:
-//    - the Break Point and First Serve leaderboard endpoints
+//    - the Break Point, First Serve and Net Positive leaderboard endpoints
 //    - Master's getPlayer / getPlayerMatches / getAllMatches
-//    - the Dashboard → Supabase sync (and Break Point / First Serve in the
-//      leaderboard sync)
+//    - the Dashboard → Supabase sync (and Break Point / First Serve / Net Positive
+//      in the leaderboard sync)
 //
 //  GET ?action=
-//    breakPoint | firstServe          → same JSON the old leaderboard endpoints sent, minus phone numbers
+//    breakPoint | firstServe | netPositive → same JSON the old leaderboard endpoints sent, minus phone numbers
 //    getPlayer&phone=…&key=…          → { success, player }      (key: the one login hands out)
 //    getPlayerMatches&phone=…&key=…   → { success, phone, total, matches }
 //    getAllMatches                    → { success, total, matches } (no phones)
 //    sync                             → rebuild leaderboard_cache + dashboard_cache now
 //
-//  Reads only the tabs the sheet calculates (BP_/FS_final, _Americano,
+//  Reads only the tabs the sheet calculates (BP_/FS_/NP_final, _Americano,
 //  _tournament, FS_personal), the match tabs and Player_ID — by header name,
 //  so moving columns doesn't break it.
+//
+//  Net Positive works like Break Point: tabs NP_match, NP_Americano, NP_tournament
+//  and NP_final (copies of the BP_ tabs pointing at NP_match). Until those tabs
+//  exist, the Net Positive board is simply empty.
 //
 //  Ranking: only players with MIN_MATCHES+ matches are ranked (by rating),
 //  everyone else gets a blank Ranking — the sheet's own Ranking column is ignored.
 //
-//  Beat-the-field bonus: every sync rewrites the Competitive_bonus tab (BP/FS bonus
+//  Beat-the-field bonus: every sync rewrites the Competitive_bonus tab (BP/FS/NP bonus
 //  per player) from Americano matches on/after BONUS_FROM.
 //
 //  SETUP: Extensions → Apps Script in the Rating&Ranking sheet, paste this,
@@ -34,11 +38,12 @@ const SS = SpreadsheetApp.getActiveSpreadsheet();
 const SB_URL         = 'https://zruqzybdpniofxbcwuat.supabase.co';
 const SB_SERVICE_KEY = 'YOUR_LEGACY_SERVICE_ROLE_KEY_STARTS_WITH_eyJ'; // service_role — never commit the real one
 const MIN_MATCHES = 2;
-const VENUE = { BP: 'Breakpoint', FS: 'First Serve' };
-// Beat-the-field bonus (Americano only): +BONUS_PER_PLACE for every place a player
-// finishes above their seed (their rating's rank in that match), capped at BONUS_CAP.
-// Only matches on or after BONUS_FROM count, so history doesn't add a lump.
-const BONUS_PER_PLACE = 0.005, BONUS_CAP = 0.15, BONUS_MIN_FIELD = 4;
+const VENUE = { BP: 'Breakpoint', FS: 'First Serve', NP: 'Net Positive' };
+const VENUES = ['BP', 'FS', 'NP'];
+// Beat-the-field adjustment (Americano only), against a player's seed (their rating's
+// rank in that match): +BONUS_PER_PLACE per place above seed, -PENALTY_PER_PLACE per
+// place below, kept within ±MATCH_CAP per match and ±BONUS_CAP in total per venue.
+const BONUS_PER_PLACE = 0.005, PENALTY_PER_PLACE = 0.1, MATCH_CAP = 0.1, BONUS_CAP = 0.5, BONUS_MIN_FIELD = 4;
 const BONUS_FROM = new Date(2026, 9, 5);   // 5 Oct 2026 (months are 0-based)
 
 
@@ -51,6 +56,7 @@ function doGet(e) {
     switch (p.action) {
       case 'breakPoint': return json_(noPhones_(build_().bp));
       case 'firstServe': return json_(noPhones_(build_().fs));
+      case 'netPositive': return json_(noPhones_(build_().np));
       case 'getPlayer': {
         if (!keyOk_(p)) return json_({ success: false, message: 'Please log in again.' });
         const pl = build_().players.get(d10_(p.phone));
@@ -107,8 +113,11 @@ function date_(v) {
 }
 function venue_(v) {
   const k = str_(v).toLowerCase().replace(/\s+/g, '');
-  return k === 'breakpoint' ? VENUE.BP : k === 'firstserve' ? VENUE.FS : '';
+  return k === 'breakpoint' ? VENUE.BP : k === 'firstserve' ? VENUE.FS : k === 'netpositive' ? VENUE.NP : '';
 }
+// Venue name → its key ('BP' / 'FS' / 'NP'), or ''.
+function venueKey_(name) { return VENUES.filter(function (k) { return VENUE[k] === name; })[0] || ''; }
+function hasTab_(name) { return !!SS.getSheetByName(name); }
 
 // { head, rows, col(label) } — col() finds the first header that starts with label.
 function tab_(name) {
@@ -123,10 +132,11 @@ function tab_(name) {
   };
 }
 
-// Overall board (BP_final / FS_final): every column as-is, plus ID (phone),
+// Overall board (BP_final / FS_final / NP_final): every column as-is, plus ID (phone),
 // Girls, a 2-decimal Rating and our Ranking. Returns every row (opponent ratings
 // need them all) but ranks only the ones keep(ID) lets on this board.
 function finalRows_(ev, girls, keep) {
+  if (!hasTab_(ev + '_final')) return [];
   const t = tab_(ev + '_final');
   const iName = t.col('Name'), iPhone = t.col('Contact Number'), iMP = t.col('Matches played');
   const rows = t.rows.filter(function (r) { return str_(r[iName]); }).map(function (r) {
@@ -152,6 +162,7 @@ function finalRows_(ev, girls, keep) {
 // Americano / tournament / personal boards in the old endpoints' shape.
 // Players who haven't played that format are left out, as before.
 function subRows_(name, keep) {
+  if (!hasTab_(name)) return [];
   const t = tab_(name);
   const iN = t.col('Name'), iP = t.col('Contact Number'), iMP = t.col('MP'), iS = t.col('Score'),
         iW = t.col('Won'), iL = t.col('Loss'), iF = t.col('F Pts'), iA = t.col('A Pts');
@@ -167,7 +178,7 @@ function build_() {
   // Player_ID first: it holds the Girls column (optional) the boards need.
   const pid = tab_('Player_ID');
   const P = { phone: pid.col('Contact Number'), name: pid.col('Name'), venue: pid.col('Venue'), self: pid.col('Self Rating'),
-              rkH: pid.col('Ranking History'), rtH: pid.col('Rating History'), ptH: pid.col('Pts History'), girl: pid.col('Girls') };
+              rkH: pid.col('Ranking History'), rtH: pid.col('Rating History'), girl: pid.col('Girls') };
   const girlPhones = {}, girlNames = {};
   if (P.girl >= 0) pid.rows.forEach(function (r) {
     if (!/^(true|yes|y|1)$/i.test(str_(r[P.girl]))) return;
@@ -176,15 +187,16 @@ function build_() {
   });
   const girls = function (phone, name) { return !!(phone && girlPhones[phone]) || !!girlNames[String(name).toLowerCase()]; };
 
-  // A player whose Player_ID Venue is set only shows on that venue's boards; blank shows on both.
+  // A player whose Player_ID Venue is set only shows on that venue's boards; blank shows on all.
   const home = {};
   pid.rows.forEach(function (r) { const ph = d10_(r[P.phone]), v = venue_(r[P.venue]); if (ph && v) home[ph] = v; });
-  const keep = { BP: function (ph) { return !home[ph] || home[ph] === VENUE.BP; },
-                 FS: function (ph) { return !home[ph] || home[ph] === VENUE.FS; } };
-
-  const boards = { BP: finalRows_('BP', girls, keep.BP), FS: finalRows_('FS', girls, keep.FS) };
-  const onBoard = { BP: {}, FS: {} };
-  ['BP', 'FS'].forEach(function (k) { boards[k].forEach(function (o) { if (o.ID) onBoard[k][o.ID] = o; }); });
+  const keep = {}, boards = {}, onBoard = {};
+  VENUES.forEach(function (k) {
+    keep[k] = function (ph) { return !home[ph] || home[ph] === VENUE[k]; };
+    boards[k] = finalRows_(k, girls, keep[k]);
+    onBoard[k] = {};
+    boards[k].forEach(function (o) { if (o.ID) onBoard[k][o.ID] = o; });
+  });
 
   const bp = {
     breakPointOverall:    boards.BP.filter(function (o) { return keep.BP(o.ID); }),
@@ -197,10 +209,15 @@ function build_() {
     pmMatchScores:    subRows_('FS_personal', keep.FS),
     tournamentScores: subRows_('FS_tournament', keep.FS),
   };
+  const np = {
+    netPositiveOverall:    boards.NP.filter(function (o) { return keep.NP(o.ID); }),
+    netPositiveAmericano:  subRows_('NP_Americano', keep.NP),
+    netPositiveTournament: subRows_('NP_tournament', keep.NP),
+  };
 
   // Matches, in the shape Master's getPlayerMatches sent.
-  const matches = new Map(), allMatches = [], played = { BP: {}, FS: {} }, bonus = { BP: {}, FS: {} };
-  ['BP', 'FS'].forEach(function (k) {
+  const matches = new Map(), allMatches = [], played = { BP: {}, FS: {}, NP: {} }, events = [];
+  VENUES.filter(function (k) { return hasTab_(k + '_match'); }).forEach(function (k) {
     const t = tab_(k + '_match');
     const I = { id: t.col('Match ID'), date: t.col('Date'), type: t.col('Type'), stage: t.col('Stage'), name: t.col('Player Name'), phone: t.col('Contact Number'),
                 partner: t.col('Partner'), o1: t.col('Opp 1'), o2: t.col('Opp 2'), scores: t.col('Scores'),
@@ -209,20 +226,15 @@ function build_() {
     const byEvent = {};
     rows.forEach(function (r) { const id = str_(r[I.id]); (byEvent[id] = byEvent[id] || []).push(r); });
 
-    // ponytail: seeds use today's board rating, not the rating on match day — use Rating History if that matters.
+    // Americanos for the ledger; updateLedger_ scores each one once.
     Object.keys(byEvent).forEach(function (id) {
       const ev = byEvent[id];
       if (!/americano/i.test(str_(ev[0][I.type]))) return;
       const when = ev[0][I.date] instanceof Date ? ev[0][I.date] : new Date(str_(ev[0][I.date]));
-      if (!(when >= BONUS_FROM)) return;   // older, or a date we can't read → no bonus
-      const got = fieldBonus_(ev.map(function (r) {
+      events.push({ k: k, id: id, when: when, field: ev.map(function (r) {
         const ph = d10_(r[I.phone]), b = onBoard[k][ph];
-        return { phone: ph, rating: b ? b.Rating : null, rank: rank_(r[I.rank]) };
-      }));
-      Object.keys(got).forEach(function (ph) {
-        const to = home[ph] === VENUE.BP ? 'BP' : home[ph] === VENUE.FS ? 'FS' : k;   // counts at the player's home venue
-        bonus[to][ph] = Math.min(BONUS_CAP, round2_((bonus[to][ph] || 0) + got[ph]));
-      });
+        return { phone: ph, name: str_(r[I.name]), rating: b ? b.Rating : null, rank: rank_(r[I.rank]) };
+      }) });
     });
 
     rows.forEach(function (r) {
@@ -252,14 +264,16 @@ function build_() {
   });
 
   // Players, in the shape Master's getPlayer sent. Venue: Player_ID's, else
-  // the event they've played most at. Rating/ranking come from that board.
+  // the venue they've played most at (ties: Break Point, First Serve, Net Positive).
+  // Rating/ranking come from that board.
   const players = new Map();
   pid.rows.forEach(function (r) {
     const ph = d10_(r[P.phone]), name = str_(r[P.name]);
     if (!ph || !name || players.has(ph)) return;
-    const nBP = played.BP[ph] || 0, nFS = played.FS[ph] || 0;
-    const venue = venue_(r[P.venue]) || (nBP || nFS ? (nBP >= nFS ? VENUE.BP : VENUE.FS) : '');
-    const b = venue === VENUE.BP ? onBoard.BP[ph] : venue === VENUE.FS ? onBoard.FS[ph] : null;
+    let most = '';
+    VENUES.forEach(function (k) { if ((played[k][ph] || 0) > (most ? played[most][ph] || 0 : 0)) most = k; });
+    const venue = venue_(r[P.venue]) || (most ? VENUE[most] : '');
+    const vk = venueKey_(venue), b = vk ? onBoard[vk][ph] : null;
     const self = str_(r[P.self]) === '' ? null : num_(r[P.self]);
     players.set(ph, {
       name: name, phone: ph, venue: venue,
@@ -268,40 +282,81 @@ function build_() {
       selfRating: self,
       ratingHistory: P.rtH >= 0 ? str_(r[P.rtH]) : '',
       rankingHistory: P.rkH >= 0 ? str_(r[P.rkH]) : '',
-      pts: b ? Math.round(num_(b.Score)) : null,   // the leaderboard's Pts
-      ptsHistory: P.ptH >= 0 ? str_(r[P.ptH]) : '',
     });
   });
 
-  return { bp: bp, fs: fs, players: players, matches: matches, allMatches: allMatches, bonus: bonus, played: played };
-}
-
-// One Americano: [{ phone, rating, rank }] → { phone: bonus }. Only rated players
-// with a numeric finish count; seed and finish are both ranked within that group.
-function fieldBonus_(field) {
-  const f = field.filter(function (p) { return p.phone && p.rating != null && p.rating !== '' && typeof p.rank === 'number'; });
-  const out = {};
-  if (f.length < BONUS_MIN_FIELD) return out;
-  f.forEach(function (p) {
-    const seed = 1 + f.filter(function (o) { return o.rating > p.rating; }).length;
-    const finish = 1 + f.filter(function (o) { return o.rank < p.rank; }).length;
-    if (seed > finish) out[p.phone] = BONUS_PER_PLACE * (seed - finish);
-  });
-  return out;
-}
-
-// Competitive_bonus tab: one row per Player_ID player, for the Rating formula to look up.
-function writeBonusTab_(d) {
-  const sh = SS.getSheetByName('Competitive_bonus') || SS.insertSheet('Competitive_bonus');
-  const rows = [['Name', 'Contact Number', 'BP Bonus', 'FS Bonus']];
-  d.players.forEach(function (p, ph) { rows.push([p.name, Number(ph), d.bonus.BP[ph] || 0, d.bonus.FS[ph] || 0]); });
-  sh.clearContents();
-  sh.getRange(1, 1, rows.length, 4).setValues(rows);
+  return { bp: bp, fs: fs, np: np, players: players, matches: matches, allMatches: allMatches, events: events, home: home, played: played };
 }
 
 
 // ============================================================
-//  SUPABASE SYNC — leaderboard_cache (breakPoint, firstServe) + dashboard_cache
+//  BEAT-THE-FIELD — Competitive_ledger (each match once) → Competitive_bonus (totals)
+// ============================================================
+// One Americano: [{ phone, name, rating, rank }] → [{ phone, name, seed, finish, change }].
+// Only rated players with a numeric finish count; seed and finish are ranked within that group.
+function fieldBonus_(field) {
+  const f = field.filter(function (p) { return p.phone && p.rating != null && p.rating !== '' && typeof p.rank === 'number'; });
+  if (f.length < BONUS_MIN_FIELD) return [];
+  return f.map(function (p) {
+    const seed = 1 + f.filter(function (o) { return o.rating > p.rating; }).length;
+    const finish = 1 + f.filter(function (o) { return o.rank < p.rank; }).length;
+    const raw = seed > finish ? BONUS_PER_PLACE * (seed - finish)
+              : seed < finish ? -PENALTY_PER_PLACE * (finish - seed) : 0;
+    const change = Math.round(Math.max(-MATCH_CAP, Math.min(MATCH_CAP, raw)) * 1000) / 1000;
+    return { phone: p.phone, name: p.name, seed: seed, finish: finish, change: change };
+  });
+}
+
+// Scores every Americano not yet in Competitive_ledger (once, frozen), then returns
+// each player's total per venue: { BP: { phone: total }, FS: { … }, NP: { … } }.
+// To re-score a match (e.g. a result was corrected), delete its rows from the ledger.
+function updateLedger_(d) {
+  const lock = LockService.getDocumentLock();
+  lock.waitLock(30000);
+  try {
+    const sh = SS.getSheetByName('Competitive_ledger') || SS.insertSheet('Competitive_ledger');
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(['Recorded', 'Tab', 'Match ID', 'Match date', 'Name', 'Contact Number', 'Seed', 'Finish', 'Change', 'Counts at']);
+      sh.setFrozenRows(1);
+    }
+    const old = sh.getDataRange().getValues().slice(1);
+    const done = {};
+    old.forEach(function (r) { done[r[1] + '|' + r[2]] = true; });
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const now = new Date(), add = [];
+    d.events.forEach(function (e) {
+      if (done[e.k + '|' + e.id] || !(e.when >= BONUS_FROM) || !(e.when < today)) return;
+      const res = fieldBonus_(e.field);
+      if (!res.length) { add.push([now, e.k, e.id, e.when, '(not scored: fewer than ' + BONUS_MIN_FIELD + ' rated players)', '', '', '', 0, '']); return; }
+      res.forEach(function (p) {
+        const to = venueKey_(d.home[p.phone]) || e.k;   // counts at home venue
+        add.push([now, e.k, e.id, e.when, p.name, Number(p.phone), p.seed, p.finish, p.change, to]);
+      });
+    });
+    if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, add[0].length).setValues(add);
+    const bonus = { BP: {}, FS: {}, NP: {} };
+    old.concat(add).forEach(function (r) {
+      const to = str_(r[9]), ph = d10_(r[5]);
+      if (bonus[to] && ph) bonus[to][ph] = (bonus[to][ph] || 0) + num_(r[8]);
+    });
+    return bonus;
+  } finally { lock.releaseLock(); }
+}
+
+// Competitive_bonus tab: one row per Player_ID player, for the Rating formula to look up.
+// NP Bonus is a new last column, so the BP / FS lookups (columns C and D) don't move.
+function writeBonusTab_(d, bonus) {
+  const sh = SS.getSheetByName('Competitive_bonus') || SS.insertSheet('Competitive_bonus');
+  const cap = function (v) { return Math.round(Math.max(-BONUS_CAP, Math.min(BONUS_CAP, v || 0)) * 1000) / 1000; };
+  const rows = [['Name', 'Contact Number', 'BP Bonus', 'FS Bonus', 'NP Bonus']];
+  d.players.forEach(function (p, ph) { rows.push([p.name, Number(ph), cap(bonus.BP[ph]), cap(bonus.FS[ph]), cap(bonus.NP[ph])]); });
+  sh.clearContents();
+  sh.getRange(1, 1, rows.length, 5).setValues(rows);
+}
+
+
+// ============================================================
+//  SUPABASE SYNC — leaderboard_cache (breakPoint, firstServe, netPositive) + dashboard_cache
 // ============================================================
 function sb_(method, path, payload) {
   const opts = {
@@ -316,17 +371,18 @@ function sb_(method, path, payload) {
 function syncAll() {
   const d = build_(), now = new Date().toISOString();
   listAtHomeVenue_();
-  writeBonusTab_(d);
+  writeBonusTab_(d, updateLedger_(d));
   sb_('post', 'leaderboard_cache', [
-    { source: 'breakPoint', payload: noPhones_(d.bp), updated_at: now },
-    { source: 'firstServe', payload: noPhones_(d.fs), updated_at: now },
+    { source: 'breakPoint',  payload: noPhones_(d.bp), updated_at: now },
+    { source: 'firstServe',  payload: noPhones_(d.fs), updated_at: now },
+    { source: 'netPositive', payload: noPhones_(d.np), updated_at: now },
   ]);
   const rows = [];
   d.players.forEach(function (p, ph) { rows.push({ phone: ph, key: dashKey_(ph), player: p, matches: d.matches.get(ph) || [], updated_at: now }); });
   if (rows.length < 50) throw new Error('Only ' + rows.length + ' players in Player_ID — not syncing, so the dashboards are not wiped');
   sb_('post', 'dashboard_cache', rows);
   sb_('delete', 'dashboard_cache?updated_at=lt.' + encodeURIComponent(now));   // players no longer in Player_ID
-  Logger.log('Synced ' + rows.length + ' players and both boards.');
+  Logger.log('Synced ' + rows.length + ' players and all three boards.');
 }
 
 // Locked + debounced: overlapping pings can't stack; a burst collapses into one sync.
@@ -359,11 +415,10 @@ function runSyncNow() { syncNow_(); }
 
 function installTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (['onSheetChange', 'runSyncNow', 'syncAll', 'recordPtsDaily'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
+    if (['onSheetChange', 'runSyncNow', 'syncAll'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('onSheetChange').forSpreadsheet(SS).onChange().create();
   ScriptApp.newTrigger('runSyncNow').timeBased().everyHours(1).create();   // safety net
-  ScriptApp.newTrigger('recordPtsDaily').timeBased().everyDays(1).atHour(23).create();   // Pts graph
 }
 
 
@@ -380,34 +435,20 @@ function onOpen() {
 }
 
 // Appends "dd.mm.yyyy, value" to each ranked/rated player's history in Player_ID.
-function recordSnapshot() { snapshot_(true); }
-// Daily (installTriggers): Pts History only, for the Dashboard's Pts graph.
-function recordPtsDaily() { snapshot_(false); }
-
-function snapshot_(rankAndRating) {
+function recordSnapshot() {
   const d = build_(), sh = SS.getSheetByName('Player_ID'), t = tab_('Player_ID');
   const iPh = t.col('Contact Number'), iRk = t.col('Ranking History'), iRt = t.col('Rating History');
-  let iPt = t.col('Pts History');
-  if (iPt < 0) { iPt = sh.getLastColumn(); sh.getRange(1, iPt + 1).setValue('Pts History').setFontWeight('bold'); }
   const today = Utilities.formatDate(new Date(), SS.getSpreadsheetTimeZone(), 'dd.MM.yyyy');
-  const add = function (hist, v) {
-    const parts = str_(hist) ? str_(hist).split(';').map(function (x) { return x.trim(); }) : [];
-    if (parts.length && parts[parts.length - 1].indexOf(today + ',') === 0) parts.pop();   // run twice today → keep the latest
-    return parts.concat(today + ', ' + v).join('; ');
-  };
-  const rk = [], rt = [], pt = [];
+  const add = function (hist, v) { return (str_(hist) ? str_(hist) + '; ' : '') + today + ', ' + v; };
+  const rk = [], rt = [];
   t.rows.forEach(function (r) {
     const p = d.players.get(d10_(r[iPh])), onBoard = p && p.ranking != null;
     rk.push([onBoard ? add(r[iRk], p.ranking) : r[iRk]]);
     rt.push([onBoard ? add(r[iRt], p.rating) : r[iRt]]);
-    pt.push([p && p.pts != null ? add(r[iPt], p.pts) : (r[iPt] == null ? '' : r[iPt])]);
   });
   if (!t.rows.length) return;
-  if (rankAndRating) {
-    sh.getRange(2, iRk + 1, rk.length, 1).setValues(rk);
-    sh.getRange(2, iRt + 1, rt.length, 1).setValues(rt);
-  }
-  sh.getRange(2, iPt + 1, pt.length, 1).setValues(pt);
+  sh.getRange(2, iRk + 1, rk.length, 1).setValues(rk);
+  sh.getRange(2, iRt + 1, rt.length, 1).setValues(rt);
   syncAll();
 }
 
@@ -416,19 +457,20 @@ function snapshot_(rankAndRating) {
 //  VENUES — DPC menu → Fill blank venues
 // ============================================================
 // Blank Player_ID Venue → the only venue they've played at. Players who've played
-// at both are left blank and listed, for a person to decide.
+// at more than one are left blank and listed, for a person to decide.
 function fillVenues() {
   const d = build_(), sh = SS.getSheetByName('Player_ID'), t = tab_('Player_ID');
-  const iPh = t.col('Contact Number'), iN = t.col('Name'), iV = t.col('Venue'), both = [];
+  const iPh = t.col('Contact Number'), iN = t.col('Name'), iV = t.col('Venue'), several = [];
   if (iV < 0 || iPh < 0) throw new Error('Player_ID needs "Venue" and "Contact Number" columns');
   const out = t.rows.map(function (r) {
-    const ph = d10_(r[iPh]), nBP = d.played.BP[ph] || 0, nFS = d.played.FS[ph] || 0;
-    if (venue_(r[iV]) || !ph || !(nBP || nFS)) return [r[iV]];
-    if (nBP && nFS) { both.push(str_(r[iN]) + ' (' + ph + '): BP ' + nBP + ', FS ' + nFS); return [r[iV]]; }
-    return [nBP ? VENUE.BP : VENUE.FS];
+    const ph = d10_(r[iPh]);
+    const at = VENUES.filter(function (k) { return d.played[k][ph]; });
+    if (venue_(r[iV]) || !ph || !at.length) return [r[iV]];
+    if (at.length > 1) { several.push(str_(r[iN]) + ' (' + ph + '): ' + at.map(function (k) { return k + ' ' + d.played[k][ph]; }).join(', ')); return [r[iV]]; }
+    return [VENUE[at[0]]];
   });
   if (out.length) sh.getRange(2, iV + 1, out.length, 1).setValues(out);
-  SpreadsheetApp.getUi().alert(both.length ? 'Played at both, fill these yourself:\n' + both.join('\n') : 'All venues filled.');
+  SpreadsheetApp.getUi().alert(several.length ? 'Played at more than one venue, fill these yourself:\n' + several.join('\n') : 'All venues filled.');
 }
 
 
@@ -439,6 +481,7 @@ function fillVenues() {
 // venue: their matches in the other venue's tab are added to their home
 // Americano / tournament / final numbers. Players with a blank Venue are
 // unchanged (each venue counts only its own tab). Safe to run again.
+// Break Point and First Serve only; Net Positive counts its own tab.
 const VENUE_TABS = {
   BP: { match: 'BP_match', other: 'FS_match', letter: 'b', cols: { BP_Americano: ['C', 'D'], BP_tournament: ['C', 'D', 'E', 'F', 'G', 'H'], BP_final: ['I', 'J'] } },
   FS: { match: 'FS_match', other: 'BP_match', letter: 'f', cols: { FS_Americano: ['C', 'D'], FS_tournament: ['C', 'D', 'E', 'F', 'G', 'H'], FS_final: ['I', 'J'] } },
@@ -495,7 +538,7 @@ function includeOtherVenueMatches() {
 
 // A home-venue player with no matches at home (only at the other venue) isn't
 // listed on the home tabs. An ADJUSTMENTS row for that venue lists them — the
-// sheet's own mechanism. Returns how many rows it added.
+// sheet's own mechanism. Returns how many rows it added. (Break Point / First Serve only.)
 function listAtHomeVenue_() {
   const adj = SS.getSheetByName('ADJUSTMENTS'), pid = tab_('Player_ID');
   if (!adj) return 0;

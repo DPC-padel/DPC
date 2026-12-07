@@ -1,4 +1,4 @@
-// Ranking tab (Break Point and First Serve boards): ranked by Pts — total
+// Ranking tab (Break Point, Net Positive and First Serve boards): ranked by Pts — total
 // match points — with each player's rating beside their name and their Pts
 // as the main number. It fills the existing Ranking panel in the Girls board's
 // layout (podium, then card rows with avatar, matches and the verified tick),
@@ -9,6 +9,7 @@
   const BOARD = {
     "first-serve": { source: "firstServe", key: "rankings", panel: "firstServeRankingPanel" },
     "break-point": { source: "breakPoint", key: "breakPointOverall", panel: "overallPanel" },
+    "net-positive": { source: "netPositive", key: "netPositiveOverall", panel: "overallPanel" },
   }[document.body.dataset.page];
   const panel = BOARD && document.getElementById(BOARD.panel);
   if (!panel) return;

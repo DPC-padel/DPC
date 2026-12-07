@@ -1,6 +1,6 @@
 const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 const MASTER_CACHE_KEY = "dpcRankingCache:all-pages";
-const CACHE_SCHEMA_VERSION = 9; // bumped: Break Point + First Serve moved to the Rating&Ranking sheet
+const CACHE_SCHEMA_VERSION = 10; // bumped: Net Positive board added
 const ADMIN_STORAGE_KEY = "dpcRankingAdmin";
 const ADMIN_QUERY_KEY = "admin";
 const ADMIN_QUERY_VALUE = "1";
@@ -15,6 +15,11 @@ const PAGE_CONFIG = {
     selectorValue: "breakpoint.html",
     refreshText: "Refresh All",
     loader: loadBreakPointPage
+  },
+  "net-positive": {
+    selectorValue: "netpositive.html",
+    refreshText: "Refresh All",
+    loader: loadNetPositivePage
   },
   "match-point": {
     selectorValue: "matchpoint.html",
@@ -37,6 +42,7 @@ const API_URLS = {
   // Break Point + First Serve come from the Ratings API (Rating&Ranking sheet).
   firstServe: "https://script.google.com/macros/s/AKfycbxxg8sKLWTWvnLcHuBONDC1Q5M8nksdrM6xC2dFBDVfNEi7kJmIstK1wnh_xvF5MqXYvA/exec?action=firstServe",
   breakPoint: "https://script.google.com/macros/s/AKfycbxxg8sKLWTWvnLcHuBONDC1Q5M8nksdrM6xC2dFBDVfNEi7kJmIstK1wnh_xvF5MqXYvA/exec?action=breakPoint",
+  netPositive: "https://script.google.com/macros/s/AKfycbxxg8sKLWTWvnLcHuBONDC1Q5M8nksdrM6xC2dFBDVfNEi7kJmIstK1wnh_xvF5MqXYvA/exec?action=netPositive",
   matchPoint: "https://script.google.com/macros/s/AKfycbz0EuOkKQvC7F2BAjymJQEoGF1qmglQRnP07eqMrLmECTXSZrXj-PpvDZ18cBeLrRHF6A/exec",
   noida: "https://script.google.com/macros/s/AKfycbyum4imblCdj5mFLbr-zDFthSM8Am0f-1DrEVgdF7jioZueooMguFDgy5GX7V_3yRNH/exec"
 };
@@ -153,17 +159,30 @@ async function loadFirstServePage(isManualRefresh) {
   }
 }
 
-async function loadBreakPointPage(isManualRefresh) {
+// Break Point and Net Positive share one layout (Ranking / Tournament / Americano).
+function loadBreakPointPage(isManualRefresh) { return loadVenuePage(isManualRefresh, "breakPoint", "Break Point"); }
+function loadNetPositivePage(isManualRefresh) { return loadVenuePage(isManualRefresh, "netPositive", "Net Positive"); }
+
+async function loadVenuePage(isManualRefresh, key, label) {
   setLoadingState(true);
   updateStatus(isManualRefresh ? "Refreshing rankings..." : "");
   try {
     const data = await getAllRankingsData(isManualRefresh);
-    const overallRankings     = normalizeOverallRankings(data.breakPointOverall);
-    const tournamentRankings  = normalizeTournamentRankings(data.breakPointTournament);
-    const americanoRankings   = normalizeAmericanoRankings(data.breakPointAmericano);
+    const overallRankings     = normalizeOverallRankings(data[key + "Overall"]);
+    const tournamentRankings  = normalizeTournamentRankings(data[key + "Tournament"]);
+    const americanoRankings   = normalizeAmericanoRankings(data[key + "Americano"]);
 
     if (!overallRankings.length && !tournamentRankings.length && !americanoRankings.length) {
-      throw new Error("No Break Point rankings were found.");
+      // A new board (Net Positive) has nothing until its first games are entered.
+      if (key === "netPositive") {
+        const none = "Rankings start after the first Net Positive games.";
+        renderMessageRow(elements.overallRankingBody, none, 4);
+        renderMessageRow(elements.tournamentRankingBody, none, 6);
+        renderMessageRow(elements.americanoRankingBody, none, 4);
+        updateStatus("");
+        return;
+      }
+      throw new Error(`No ${label} rankings were found.`);
     }
 
     renderOverallTable(elements.overallRankingBody, overallRankings, 4);
@@ -171,8 +190,8 @@ async function loadBreakPointPage(isManualRefresh) {
     renderBasicTable(elements.americanoRankingBody, americanoRankings, 4, "No Americano entries yet.");
     updateStatus("");
   } catch (error) {
-    console.error("Failed to load Break Point rankings:", error);
-    window.DPC?.report("Leaderboard: Break Point", error);
+    console.error(`Failed to load ${label} rankings:`, error);
+    window.DPC?.report(`Leaderboard: ${label}`, error);
     renderMessageRow(elements.overallRankingBody, "Overall leaderboard is not available right now.", 4);
     renderMessageRow(elements.tournamentRankingBody, "Tournament leaderboard is not available right now.", 6);
     renderMessageRow(elements.americanoRankingBody, "Americano leaderboard is not available right now.", 4);
@@ -220,7 +239,7 @@ async function loadNoidaPage(isManualRefresh) {
   }
 }
 
-// Girls board: girls-only ranking pulled from First Serve + Break Point,
+// Girls board: girls-only ranking pulled from First Serve + Break Point + Net Positive,
 // filtered by the sheet's "Girls" (true/false) column, deduped, re-ranked.
 async function loadGirlsPage(isManualRefresh) {
   setLoadingState(true);
@@ -229,7 +248,8 @@ async function loadGirlsPage(isManualRefresh) {
     const data = await getAllRankingsData(isManualRefresh);
     const fromFirstServe = normalizeFlexibleOverallRankings((data.firstServeRanking || []).filter(isGirl));
     const fromBreakPoint = normalizeOverallRankings((data.breakPointOverall || []).filter(isGirl));
-    const rankings = rankGirls([...fromFirstServe, ...fromBreakPoint]);
+    const fromNetPositive = normalizeOverallRankings((data.netPositiveOverall || []).filter(isGirl));
+    const rankings = rankGirls([...fromFirstServe, ...fromBreakPoint, ...fromNetPositive]);
     if (!rankings.length) throw new Error("No girls ranking entries were found.");
     renderOverallTable(elements.rankingBody, rankings, 4, 0); // Girls: no min-matches gate
     updateStatus("");
@@ -287,6 +307,7 @@ async function getAllRankingsData(useFresh = false) {
 const BOARDS = [
   { page: "index.html",      label: "First Serve", rows: (d) => normalizeFlexibleOverallRankings(d.firstServeRanking || []) },
   { page: "breakpoint.html", label: "Break Point", rows: (d) => normalizeOverallRankings(d.breakPointOverall || []) },
+  { page: "netpositive.html", label: "Net Positive", rows: (d) => normalizeOverallRankings(d.netPositiveOverall || []) },
   { page: "matchpoint.html", label: "Match Point", rows: (d) => normalizeMatchPointRankings(d.matchPointPlayers || []) },
   { page: "noida.html",      label: "Noida",       rows: (d) => normalizeNoidaRankings(d.noida || []) }
 ];
@@ -372,7 +393,7 @@ function revalidateInBackground() {
 }
 
 async function fetchAllRankingsData() {
-  // { firstServe, breakPoint, matchPoint, noida } — each the raw JSON
+  // { firstServe, breakPoint, netPositive, matchPoint, noida } — each the raw JSON
   // its endpoint returns, whether it came from Supabase or Apps Script.
   const raw = await fetchRawSources();
 
@@ -384,6 +405,9 @@ async function fetchAllRankingsData() {
     breakPointOverall:    raw.breakPoint.breakPointOverall || [],
     breakPointTournament: raw.breakPoint.breakPointTournament || [],
     breakPointAmericano:  raw.breakPoint.breakPointAmericano || [],
+    netPositiveOverall:    (raw.netPositive || {}).netPositiveOverall || [],
+    netPositiveTournament: (raw.netPositive || {}).netPositiveTournament || [],
+    netPositiveAmericano:  (raw.netPositive || {}).netPositiveAmericano || [],
     matchPointPlayers:    raw.matchPoint.players || [],
     noida:                Array.isArray(raw.noida.data) ? raw.noida.data : []
   };
@@ -414,6 +438,7 @@ async function fetchFromSupabase() {
   for (const key of ["firstServe", "breakPoint", "matchPoint", "noida"]) {
     if (!bySource[key]) throw new Error(`Missing "${key}" in Supabase cache`);
   }
+  // Net Positive is optional: until the sheet syncs it, its board is just empty.
   return bySource;
 }
 
@@ -437,7 +462,10 @@ async function fetchFromAppsScript() {
     noidaRes.json()
   ]);
 
-  return { firstServe, breakPoint, matchPoint, noida };
+  // Net Positive is optional, so a missing board never takes the others down.
+  const netPositive = await fetch(API_URLS.netPositive).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+
+  return { firstServe, breakPoint, netPositive, matchPoint, noida };
 }
 
 // ─── CACHE ───────────────────────────────────────────────────────────────────
