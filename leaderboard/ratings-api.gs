@@ -19,7 +19,7 @@
 //  so moving columns doesn't break it.
 //
 //  Net Positive works like Break Point: tabs NP_match, NP_Americano, NP_tournament
-//  and NP_final (copies of the BP_ tabs pointing at NP_match). Until those tabs
+//  and NP_final, made by DPC menu → Set up Net Positive tabs. Until those tabs
 //  exist, the Net Positive board is simply empty.
 //
 //  Ranking: only players with MIN_MATCHES+ matches are ranked (by rating),
@@ -431,7 +431,68 @@ function onOpen() {
     .addItem('Sync website now', 'syncAll')
     .addItem('Fill blank venues', 'fillVenues')
     .addItem('Include other-venue matches', 'includeOtherVenueMatches')
+    .addItem('Set up Net Positive tabs', 'setupNetPositiveTabs')
     .addToUi();
+}
+
+
+// ============================================================
+//  NET POSITIVE — DPC menu → Set up Net Positive tabs (run once)
+// ============================================================
+// Copies BP_match / BP_Americano / BP_tournament / BP_final to NP_ tabs. NP_match
+// keeps its headers, dropdowns and formula columns but no games. The other three
+// get their formulas pointed at Net Positive: NP_ tabs instead of BP_, no First
+// Serve matches, "NP" rows in ADJUSTMENTS (listed in a new column S), and the
+// NP Bonus column of Competitive_bonus. The Break Point tabs are not touched.
+function setupNetPositiveTabs() {
+  const ui = SpreadsheetApp.getUi();
+  const tabs = ['match', 'Americano', 'tournament', 'final'];
+  const there = tabs.filter(function (t) { return hasTab_('NP_' + t); });
+  if (there.length) { ui.alert('Already set up: ' + there.map(function (t) { return 'NP_' + t; }).join(', ') + '.\nDelete those tabs first to make them again.'); return; }
+
+  tabs.forEach(function (t) {
+    const sh = SS.getSheetByName('BP_' + t).copyTo(SS).setName('NP_' + t);
+    const last = sh.getLastRow(), cols = sh.getLastColumn();
+    if (last < 2) return;
+    const range = sh.getRange(2, 1, last - 1, cols), fs = range.getFormulas();
+    if (t === 'match') {   // no games: keep only the formula cells
+      range.clearContent();
+      range.setFormulas(fs);
+      return;
+    }
+    // Rewrite formula cells column by column, leaving typed values (e.g. Initial R) as they are.
+    for (let c = 0; c < cols; c++) {
+      let start = -1, run = [];
+      const flush = function () { if (run.length) sh.getRange(start + 2, c + 1, run.length, 1).setFormulas(run); start = -1; run = []; };
+      fs.forEach(function (row, i) {
+        if (!row[c]) { flush(); return; }
+        if (start < 0) start = i;
+        run.push([npFormula_(row[c])]);
+      });
+      flush();
+    }
+  });
+
+  // ADJUSTMENTS: an "NP list #" column, like "BP list #", so NP adjustment rows list players.
+  const adj = SS.getSheetByName('ADJUSTMENTS');
+  if (adj && adj.getLastRow() > 1) {
+    adj.getRange(1, 19).setValue('NP list # (auto)');
+    const q = adj.getRange(2, 17, adj.getLastRow() - 1, 1).getFormulas();
+    adj.getRange(2, 19, q.length, 1).setFormulas(q.map(function (r) {
+      return [r[0].split('$Q').join('$S').split('"BP"').join('"NP"').split('BP_match!').join('NP_match!')];
+    }));
+  }
+  ui.alert('Net Positive tabs are ready: NP_match, NP_Americano, NP_tournament, NP_final.\nEnter Net Positive games in NP_match, then DPC → Sync website now.');
+}
+
+// One Break Point formula → the same formula for Net Positive.
+function npFormula_(f) {
+  f = f.replace(/\+(COUNTIFS|SUMIFS)\(FS_match![^()]*\)/g, '');                 // count Net Positive's own matches only
+  f = f.split('BP_match!').join('NP_match!').split('BP_Americano!').join('NP_Americano!').split('BP_tournament!').join('NP_tournament!');
+  f = f.replace(/ADJUSTMENTS!\$A:\$A,"BP"/g, 'ADJUSTMENTS!$A:$A,"NP"').split('ADJUSTMENTS!$Q:$Q').join('ADJUSTMENTS!$S:$S');
+  f = f.replace(/\+SUMIF\(Competitive_bonus!\$A:\$A,\$A\d+,Competitive_bonus!\$D:\$D\)/g, '')
+       .split('Competitive_bonus!$C:$C').join('Competitive_bonus!$E:$E');   // NP Bonus
+  return f;
 }
 
 // Appends "dd.mm.yyyy, value" to each ranked/rated player's history in Player_ID.
