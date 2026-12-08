@@ -712,8 +712,8 @@ function importMatchesToSupabase() {
       });
     }
     for (let k = 0; k < out.length; k += 500) sb_('post', 'matches?on_conflict=import_key', out.slice(k, k + 500));
-    const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/matches?select=id&source=eq.sheet-import&venue=eq.' + v, {
-      method: 'head', muteHttpExceptions: true,
+    const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/matches?select=id&limit=1&source=eq.sheet-import&venue=eq.' + v, {
+      method: 'get', muteHttpExceptions: true,
       headers: { apikey: SB_SERVICE_KEY, Authorization: 'Bearer ' + SB_SERVICE_KEY, Prefer: 'count=exact' },
     });
     const inSb = (res.getHeaders()['Content-Range'] || res.getHeaders()['content-range'] || '').split('/')[1];
