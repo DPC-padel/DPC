@@ -186,6 +186,26 @@ select.inp{cursor:pointer;}
 .fld label{display:block;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted2);margin-bottom:6px;}
 .mdl-acts{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;align-items:center;}
 
+/* results */
+.up2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+.upbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line2);border-radius:14px;padding:18px 10px;cursor:pointer;text-align:center;font-size:.84rem;font-weight:600;color:var(--ink);background:#fff;}
+.upbox:hover{border-color:var(--accent);} .upbox small{font-size:.68rem;font-weight:500;color:var(--muted2);}
+.upbox input{display:none;}
+.rtbl{width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed;}
+.rtbl th:nth-child(1){width:24px;} .rtbl th:nth-child(2){width:40%;} .rtbl th:nth-child(4){width:58px;}
+.rtbl th{font-size:.56rem;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--muted2);text-align:left;padding:6px 4px;}
+.rtbl td{padding:4px;vertical-align:middle;}
+.rtbl .inp{height:38px;font-size:.84rem;padding:0 10px;}
+.rtbl td.rk{font-weight:700;text-align:center;}
+.rtbl tr.bad .inp.sc,.rtbl tr.bad .inp.tt{border-color:var(--bad);background:var(--bad-soft);}
+.rtbl .inp.nm.warn{border-color:#d9a400;background:#fff8e1;}
+.rtbl .hint{font-size:.66rem;color:var(--muted2);padding:2px 2px 6px;}
+.rtbl .inp.tt{text-align:center;padding:0 4px;}
+.rfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap;}
+.rfoot .cta{width:auto;padding:0 26px;}
+.rnote{font-size:.76rem;color:var(--muted2);}
+@media (max-width:600px){ .up2{grid-template-columns:1fr;} .rtbl .inp{font-size:.78rem;padding:0 6px;} }
+
 /* collaterals */
 .col-group{margin-bottom:26px;}
 .col-group h3{font-size:1rem;font-weight:700;margin-bottom:3px;}
@@ -223,6 +243,7 @@ select.inp{cursor:pointer;}
  <div class="mtabs">
    <button class="mtab on" data-v="overview">Dashboard</button>
    <button class="mtab" data-v="games">Games</button>
+   <button class="mtab" data-v="results">Results</button>
    <button class="mtab" data-v="collaterals">Collaterals</button>
  </div>
  <div class="layout">
@@ -242,6 +263,10 @@ select.inp{cursor:pointer;}
         <button class="si" data-v="games-new">New session</button>
         <button class="si" data-v="games-rsvps">RSVPs</button>
       </div>
+      <button class="ni" data-v="results">
+        <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+        Results
+      </button>
       <button class="ni" data-v="collaterals">
         <svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
         DPC Collaterals
@@ -377,6 +402,32 @@ select.inp{cursor:pointer;}
            </select>
          </div>
          <div id="gRsvps"><div class="empty">Loading…</div></div>
+       </div>
+     </div>
+   </div>
+
+   <div class="view" id="view-results">
+     <div class="wrap">
+       <div class="top"><div><h1><span class="slash">//</span> Results</h1>
+         <div class="sub">Add an Americano from a photo of the board or a sheet. Nothing is saved until you check it.</div></div></div>
+       <div class="gcard">
+         <h2>Add Americano result</h2>
+         <div class="gs">Sheet: one row per player — name, round scores, total (optional).</div>
+         <div class="up2">
+           <label class="upbox"><input type="file" id="rPhoto" accept="image/*"/>📷 Upload photo<small id="rPhotoNote">Reads the board for you</small></label>
+           <label class="upbox"><input type="file" id="rSheet" accept=".csv,.xlsx,.xls"/>📄 Upload sheet<small>.csv or .xlsx</small></label>
+         </div>
+         <div class="fgrid">
+           <div class="fld"><label>Venue</label><select class="inp" id="rVenue"><option value="BP">Break Point</option><option value="FS">First Serve</option><option value="NP">Net Positive</option></select></div>
+           <div class="fld"><label>Date</label><input class="inp" id="rDate" type="date"/></div>
+         </div>
+         <div id="rMsg"></div>
+         <div id="rTable"></div>
+       </div>
+       <div class="gcard">
+         <h2>Recent results</h2>
+         <div class="gs">Last 30 days, from Supabase.</div>
+         <div id="rRecent"><div class="empty">Loading…</div></div>
        </div>
      </div>
    </div>
@@ -1172,6 +1223,134 @@ $("geSave").addEventListener("click", async () => {
   } finally { btn.disabled = false; btn.textContent = "Save changes"; }
 });
 
+// ── results: Americano from a photo or a sheet → check table → Supabase matches ──
+const sbRpc = async (fn, args) => {
+  const res = await fetch(`${SUPABASE.url}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE.anonKey, Authorization: `Bearer ${SUPABASE.anonKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ pw: adminPassword(), ...args }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(/function|relation/.test(body?.message || "") ? "Run supabase/matches.sql in Supabase first." : (body?.message || "Supabase error " + res.status));
+  return body;
+};
+let R_PLAYERS = null, R_ROWS = [];
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z ]/g, "").trim();
+function lev(a, b){ const d = Array.from({length:a.length+1}, (_, i) => [i]); for (let j=1;j<=b.length;j++) d[0][j]=j;
+  for (let i=1;i<=a.length;i++) for (let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
+// Closest players for a name as written on the board (often just a first name).
+function candidates(raw){
+  const n = norm(raw), f = n.split(" ")[0]; if (!n) return [];
+  const P = R_PLAYERS || [];
+  let c = P.filter(p => norm(p.name) === n); if (c.length) return c;
+  c = P.filter(p => norm(p.name).startsWith(n) || norm(p.name).split(" ")[0] === f); if (c.length) return c;
+  return P.filter(p => lev(norm(p.name).split(" ")[0], f) <= (f.length > 5 ? 2 : 1));
+}
+// One player row; total = the written total if there is one, else the sum of rounds.
+function toRow(name, rounds, total){
+  rounds = rounds.map(Number).filter(n => !isNaN(n));
+  const c = candidates(name);
+  return { name: c.length === 1 ? c[0].name : String(name).trim(), cands: c, rounds, total: total ?? rounds.reduce((a,b)=>a+b,0) };
+}
+function renderResults(){
+  if (!R_ROWS.length){ $("rTable").innerHTML = ""; return; }
+  const totals = R_ROWS.map(r => Number(r.total) || 0), sorted = [...new Set(totals)].sort((a,b)=>b-a);
+  let warn = 0, bad = 0;
+  $("rTable").innerHTML = `<table class="rtbl"><thead><tr><th>#</th><th>Player</th><th>Rounds</th><th>Total</th></tr></thead><tbody>${
+    R_ROWS.map((r, i) => {
+      const sum = r.rounds.reduce((a,b)=>a+b,0), isBad = Number(r.total) !== sum;
+      const known = (R_PLAYERS||[]).some(p => p.name === r.name), w = !known;
+      if (w) warn++; if (isBad) bad++;
+      const hint = w ? (r.cands.length > 1 ? "Pick one: " + r.cands.slice(0,4).map(c=>esc(c.name)).join(" · ") : r.cands.length ? "Did you mean " + esc(r.cands[0].name) + "?" : "Not in player list — will be added as a new name") : "";
+      return `<tr class="${isBad?"bad":""}"><td class="rk">${sorted.indexOf(Number(r.total)||0)+1}</td>
+        <td><input class="inp nm ${w?"warn":""}" list="rNames" data-i="${i}" data-f="name" value="${esc(r.name)}"/>${hint?`<div class="hint">${hint}</div>`:""}</td>
+        <td><input class="inp sc" data-i="${i}" data-f="rounds" value="${r.rounds.join(" ")}"/></td>
+        <td><input class="inp tt" data-i="${i}" data-f="total" value="${r.total}"/></td>
+</tr>`;
+    }).join("")}</tbody></table>
+    <datalist id="rNames">${(R_PLAYERS||[]).map(p=>`<option value="${esc(p.name)}">`).join("")}</datalist>
+    <div class="rfoot"><span class="rnote">${R_ROWS.length} players · rank from totals${bad ? ` · <b style="color:var(--bad)">${bad>1 ? bad+" rows don't" : "1 row doesn't"} add up</b>` : ""}${warn ? ` · <b style="color:#a07800">${warn} name${warn>1?"s":""} to check</b>` : ""}</span>
+    <span><button class="icon-btn" id="rClear">Clear</button> <button class="cta" id="rSave">Save ${R_ROWS.length} results</button></span></div>`;
+  $("rTable").querySelectorAll("input[data-i]").forEach(el => el.addEventListener("change", () => {
+    const r = R_ROWS[el.dataset.i];
+    if (el.dataset.f === "rounds") r.rounds = el.value.split(/[\s,]+/).filter(Boolean).map(Number);
+    else if (el.dataset.f === "total") r.total = Number(el.value);
+    else r.name = el.value.trim();
+    renderResults();
+  }));
+  $("rClear").onclick = () => { R_ROWS = []; renderResults(); };
+  $("rSave").onclick = saveResults;
+}
+async function ensurePlayers(){ if (!R_PLAYERS) R_PLAYERS = await sbRpc("admin_players", {}); }
+async function readSheet(file){
+  let rows;
+  if (/\.csv$/i.test(file.name)) rows = (await file.text()).split(/\r?\n/).map(l => l.split(","));
+  else {
+    if (!window.XLSX) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"; sc.onload = ok; sc.onerror = () => no(new Error("Couldn't load the Excel reader")); document.head.appendChild(sc); });
+    const wb = XLSX.read(await file.arrayBuffer());
+    rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+  }
+  const parsed = rows.map(r => ({ name: r.find(c => String(c).trim() && isNaN(c)), nums: r.filter(c => String(c).trim() !== "" && !isNaN(c)).map(Number) }))
+    .filter(r => r.name && r.nums.length && !/^(name|player)s?$/i.test(String(r.name).trim()));
+  // The last column is a total if a "Total" header says so, or if it is the sum of the rest on most rows.
+  const head = rows.some(r => r.some(c => /total/i.test(c)));
+  const sums = parsed.filter(r => r.nums.length > 2 && r.nums.at(-1) === r.nums.slice(0,-1).reduce((a,b)=>a+b,0)).length;
+  const hasTotal = head || sums > parsed.length / 2;
+  return parsed.map(r => hasTotal ? toRow(r.name, r.nums.slice(0,-1), r.nums.at(-1)) : toRow(r.name, r.nums, null));
+}
+// Photo → shrink to ≤1600px JPEG → Ratings API (Claude reads it; needs ANTHROPIC_KEY there).
+async function readPhoto(file){
+  const img = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const cv = Object.assign(document.createElement("canvas"), { width: Math.round(img.width*k), height: Math.round(img.height*k) });
+  cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  const res = await fetch(CONFIG.RATINGS_API, { method: "POST", headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ action: "readBoard", pw: adminPassword(), image: cv.toDataURL("image/jpeg", .85).split(",")[1] }) });
+  const j = await res.json();
+  if (!j.success) throw new Error(j.message || "Couldn't read the photo");
+  return j.players.map(p => toRow(p.name, p.rounds, p.total ?? null));
+}
+async function onUpload(input, reader, label){
+  const f = input.files[0]; input.value = ""; if (!f) return;
+  gMsg("rMsg", true, label);
+  try { await ensurePlayers(); R_ROWS = await reader(f); $("rMsg").innerHTML = R_ROWS.length ? "" : `<div class="gmsg err">No players found in that file.</div>`; renderResults(); }
+  catch (e) { gMsg("rMsg", false, e.message); }
+}
+$("rPhoto").addEventListener("change", e => onUpload(e.target, readPhoto, "Reading the photo… (10–30 seconds)"));
+$("rSheet").addEventListener("change", e => onUpload(e.target, readSheet, "Reading the sheet…"));
+async function saveResults(){
+  const btn = $("rSave"), venue = $("rVenue").value, date = $("rDate").value;
+  if (!date) return gMsg("rMsg", false, "Pick the date first.");
+  if (R_ROWS.some(r => !r.name)) return gMsg("rMsg", false, "Every row needs a player.");
+  if (R_ROWS.some(r => Number(r.total) !== r.rounds.reduce((a,b)=>a+b,0)) && !confirm("Some rows don't add up. Save anyway?")) return;
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const mid = await sbRpc("admin_next_match_id", { v: venue, t: "Americano" });
+    const sorted = [...new Set(R_ROWS.map(r => Number(r.total)))].sort((a,b)=>b-a);
+    const n = await sbRpc("admin_add_matches", { rows: R_ROWS.map(r => ({
+      match_id: mid, venue, date, type: "Americano", player_name: r.name,
+      phone: (R_PLAYERS.find(p => p.name === r.name) || {}).phone || "",
+      scores: r.rounds.join(","), points_for: Number(r.total), rank: String(sorted.indexOf(Number(r.total)) + 1) })) });
+    gMsg("rMsg", true, `Saved ${mid} · ${n} players.`); R_ROWS = []; renderResults(); loadRecent();
+  } catch (e) { window.DPC?.report("Founder: save results", e); gMsg("rMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
+}
+async function loadRecent(){
+  try {
+    const list = await sbRpc("admin_recent_matches", { days: 30 });
+    $("rRecent").innerHTML = list.length ? list.map(m => {
+      const top = [...m.players].sort((a,b) => (+a.rank||99) - (+b.rank||99)).slice(0,2).map(p => `${esc(p.name)} (${p.pf ?? "–"})`).join(", ");
+      return `<div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
+        <div><b>${esc(m.match_id)}</b> <span class="rnote">· ${esc(m.type)} · ${esc(m.date)} · ${esc(m.venue)}${m.source==="sheet-import"?" · from sheet":""}</span><br><span class="rnote">${m.players.length} players · ${top}</span></div>
+        ${m.source==="sheet-import" ? "" : `<button class="icon-btn" data-del="${esc(m.venue)}|${esc(m.match_id)}">Delete</button>`}</div>`;
+    }).join("") : `<div class="empty">No results in the last 30 days.</div>`;
+    $("rRecent").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const [v, id] = b.dataset.del.split("|"); if (!confirm(`Delete ${id}?`)) return;
+      try { await sbRpc("admin_delete_match", { v, mid: id }); loadRecent(); } catch (e) { alert(e.message); }
+    });
+  } catch (e) { $("rRecent").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+let R_LOADED = false;
+function loadResults(){ if (R_LOADED) return; R_LOADED = true; $("rDate").value = new Date().toLocaleDateString("en-CA"); loadRecent(); }
+
 // ── view switching ──
 function showView(v){
   const games = v.startsWith("games");   // games, games-new, games-rsvps share one view
@@ -1182,6 +1361,7 @@ function showView(v){
   document.querySelectorAll(".gpane").forEach(x=>x.classList.toggle("on", x.id==="gp-"+v));
   window.scrollTo(0,0);
   if (v==="collaterals") renderCollaterals();
+  if (v==="results") loadResults();
   if (games && !G_LOADED) loadGames();
 }
 const bindViews = root => root.querySelectorAll("[data-v]").forEach(b=>b.addEventListener("click",e=>{ e.preventDefault(); showView(b.dataset.v); }));

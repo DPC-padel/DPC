@@ -79,7 +79,61 @@ function doGet(e) {
     return json_({ success: false, message: String(err && err.message || err) });
   }
 }
-function doPost(e) { return doGet(e); }
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) {}
+  if (body.action === 'readBoard') {
+    try { return json_(readBoard_(body)); }
+    catch (err) { return json_({ success: false, message: String(err && err.message || err) }); }
+  }
+  return doGet(e);
+}
+
+// ============================================================
+//  READ A SCORE BOARD PHOTO — founder page → Results → Upload photo
+//  Claude reads names, round scores and totals; the founder page shows them
+//  for checking before anything is saved. Needs the ANTHROPIC_KEY Script Property
+//  (console.anthropic.com → API keys). Without it the photo button says so.
+// ============================================================
+const SB_PUBLISHABLE = 'sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy';
+function readBoard_(body) {
+  const key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
+  if (!key) return { success: false, message: 'Photo reading is not switched on yet — use Upload sheet for now.' };
+  // Same admin password as the founder page, checked by Supabase.
+  const chk = UrlFetchApp.fetch(SB_URL + '/rest/v1/rpc/admin_next_match_id', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: SB_PUBLISHABLE, Authorization: 'Bearer ' + SB_PUBLISHABLE },
+    payload: JSON.stringify({ pw: body.pw || '', v: 'BP', t: 'Americano' }),
+  });
+  if (chk.getResponseCode() >= 300) return { success: false, message: 'Please sign in again.' };
+  if (!body.image) return { success: false, message: 'No photo received.' };
+
+  const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+    payload: JSON.stringify({
+      model: 'claude-opus-5-5', max_tokens: 16000, fallbacks: 'default',
+      output_config: { effort: 'medium' },
+      messages: [{ role: 'user', content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: body.image } },
+        { type: 'text', text:
+          'This is a padel Americano score board. Each row is one player: a name, then the points they won in each round, ' +
+          'then usually a total after a vertical line. Ignore small numbers written above names (running subtotals) and ' +
+          'circled numbers next to names (ranks). Read every player row, keeping round order. If a digit is unclear, give ' +
+          'your best reading. Reply with JSON only, no other text: ' +
+          '{"players":[{"name":"Saatvik","rounds":[15,16,13],"total":90}]} — use null for total if none is written.' },
+      ] }],
+    }),
+  });
+  const j = JSON.parse(res.getContentText());
+  if (res.getResponseCode() >= 300) throw new Error('Claude: ' + ((j.error && j.error.message) || res.getResponseCode()));
+  if (j.stop_reason === 'refusal') throw new Error('Claude could not read this photo.');
+  const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('Could not read the board — try a straighter, closer photo.');
+  const players = (JSON.parse(m[0]).players || []).filter(p => p && p.name && Array.isArray(p.rounds));
+  return { success: true, players: players };
+}
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 // A player's dashboard key: HMAC of their 10-digit number. Login (Players script,
