@@ -188,6 +188,7 @@ select.inp{cursor:pointer;}
 
 /* results */
 .up2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+.up3{grid-template-columns:1fr 1fr 1fr;} button.upbox{font-family:inherit;}
 .upbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line2);border-radius:14px;padding:18px 10px;cursor:pointer;text-align:center;font-size:.84rem;font-weight:600;color:var(--ink);background:#fff;}
 .upbox:hover{border-color:var(--accent);} .upbox small{font-size:.68rem;font-weight:500;color:var(--muted2);}
 .upbox input{display:none;}
@@ -412,10 +413,15 @@ select.inp{cursor:pointer;}
          <div class="sub">Add an Americano from a photo of the board or a sheet. Nothing is saved until you check it.</div></div></div>
        <div class="gcard">
          <h2>Add Americano result</h2>
-         <div class="gs">Sheet: one row per player — name, round scores, total (optional).</div>
-         <div class="up2">
+         <div class="gs">One line per player — name, round scores, total (optional).</div>
+         <div class="up2 up3">
            <label class="upbox"><input type="file" id="rPhoto" accept="image/*"/>📷 Upload photo<small id="rPhotoNote">Reads the board for you</small></label>
            <label class="upbox"><input type="file" id="rSheet" accept=".csv,.xlsx,.xls"/>📄 Upload sheet<small>.csv or .xlsx</small></label>
+           <button type="button" class="upbox" id="rPasteBtn">📋 Paste text<small>e.g. Saatvik 15 16 13 … = 90</small></button>
+         </div>
+         <div id="rPasteBox" style="display:none;margin-bottom:18px">
+           <textarea class="inp" id="rPaste" rows="8" style="height:auto;padding:12px 14px;font-size:.88rem;line-height:1.5" placeholder="Saatvik 15 16 13 11 14 10 11 = 90&#10;Adibir 15 14 12 11 10 13 13 = 88"></textarea>
+           <button type="button" class="cta" id="rPasteRead" style="width:auto;padding:0 26px;margin-top:10px">Read</button>
          </div>
          <div class="fgrid">
            <div class="fld"><label>Venue</label><select class="inp" id="rVenue"><option value="BP">Break Point</option><option value="FS">First Serve</option><option value="NP">Net Positive</option></select></div>
@@ -1290,12 +1296,16 @@ async function readSheet(file){
     const wb = XLSX.read(await file.arrayBuffer());
     rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
   }
+  return parseRows(rows);
+}
+// rows of cells → players. A total is the last number if marked (=, "Total" header) or if it is the sum of the rest on most rows.
+function parseRows(rows, marked){
   const parsed = rows.map(r => ({ name: r.find(c => String(c).trim() && isNaN(c)), nums: r.filter(c => String(c).trim() !== "" && !isNaN(c)).map(Number) }))
     .filter(r => r.name && r.nums.length && !/^(name|player)s?$/i.test(String(r.name).trim()));
   // The last column is a total if a "Total" header says so, or if it is the sum of the rest on most rows.
   const head = rows.some(r => r.some(c => /total/i.test(c)));
   const sums = parsed.filter(r => r.nums.length > 2 && r.nums.at(-1) === r.nums.slice(0,-1).reduce((a,b)=>a+b,0)).length;
-  const hasTotal = head || sums > parsed.length / 2;
+  const hasTotal = marked || head || sums > parsed.length / 2;
   return parsed.map(r => hasTotal ? toRow(r.name, r.nums.slice(0,-1), r.nums.at(-1)) : toRow(r.name, r.nums, null));
 }
 // Photo → shrink to ≤1600px JPEG → Ratings API (Claude reads it; needs ANTHROPIC_KEY there).
@@ -1309,6 +1319,22 @@ async function readPhoto(file){
   if (!j.success) throw new Error(j.message || "Couldn't read the photo");
   return j.players.map(p => toRow(p.name, p.rounds, p.total ?? null));
 }
+// Pasted text: "Saatvik 15 16 13 11 14 10 11 = 90", or rows copied from a sheet (tabs).
+function readText(text){
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const marked = lines.some(l => l.includes("="));
+  const rows = lines.map(l => {
+    if (/\t/.test(l)) return l.split("\t");
+    const t = l.replace(/[=:|,]/g, " ").split(/\s+/).filter(Boolean), i = t.findIndex(x => !isNaN(x));
+    return i < 0 ? [t.join(" ")] : [t.slice(0, i).join(" "), ...t.slice(i)];
+  });
+  return parseRows(rows, marked);
+}
+$("rPasteBtn").addEventListener("click", () => { const b = $("rPasteBox"); b.style.display = b.style.display === "none" ? "block" : "none"; if (b.style.display === "block") $("rPaste").focus(); });
+$("rPasteRead").addEventListener("click", async () => {
+  try { await ensurePlayers(); R_ROWS = readText($("rPaste").value); $("rMsg").innerHTML = R_ROWS.length ? "" : `<div class="gmsg err">No players found — one line per player: name, then scores.</div>`; renderResults(); }
+  catch (e) { gMsg("rMsg", false, e.message); }
+});
 async function onUpload(input, reader, label){
   const f = input.files[0]; input.value = ""; if (!f) return;
   gMsg("rMsg", true, label);
