@@ -1330,7 +1330,8 @@ async function saveResults(){
       match_id: mid, venue, date, type: "Americano", player_name: r.name,
       phone: (R_PLAYERS.find(p => p.name === r.name) || {}).phone || "",
       scores: r.rounds.join(","), points_for: Number(r.total), rank: String(sorted.indexOf(Number(r.total)) + 1) })) });
-    gMsg("rMsg", true, `Saved ${mid} · ${n} players.`); R_ROWS = []; renderResults(); loadRecent();
+    gMsg("rMsg", true, `Saved ${mid} · ${n} players. The sheet and leaderboard update in about a minute.`); R_ROWS = []; renderResults(); loadRecent();
+    fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {});
   } catch (e) { window.DPC?.report("Founder: save results", e); gMsg("rMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
 }
 async function loadRecent(){
@@ -1344,7 +1345,7 @@ async function loadRecent(){
     }).join("") : `<div class="empty">No results in the last 30 days.</div>`;
     $("rRecent").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
       const [v, id] = b.dataset.del.split("|"); if (!confirm(`Delete ${id}?`)) return;
-      try { await sbRpc("admin_delete_match", { v, mid: id }); loadRecent(); } catch (e) { alert(e.message); }
+      try { await sbRpc("admin_delete_match", { v, mid: id }); loadRecent(); fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {}); } catch (e) { alert(e.message); }
     });
   } catch (e) { $("rRecent").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }

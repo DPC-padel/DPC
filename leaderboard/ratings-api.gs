@@ -271,12 +271,13 @@ function build_() {
 
   // Matches, in the shape Master's getPlayerMatches sent.
   const matches = new Map(), allMatches = [], played = { BP: {}, FS: {}, NP: {} }, events = [];
-  VENUES.filter(function (k) { return hasTab_(k + '_match'); }).forEach(function (k) {
-    const t = tab_(k + '_match');
+  VENUES.forEach(function (k) {
+    const t = matchTab_(k);
+    if (!t) return;
     const I = { id: t.col('Match ID'), date: t.col('Date'), type: t.col('Type'), stage: t.col('Stage'), name: t.col('Player Name'), phone: t.col('Contact Number'),
                 partner: t.col('Partner'), o1: t.col('Opp 1'), o2: t.col('Opp 2'), scores: t.col('Scores'),
                 pf: t.col('Points For'), pa: t.col('Points Against'), rank: t.col('Rank'), result: t.col('Result') };
-    const rows = t.rows.filter(function (r) { return str_(r[I.id]) && str_(r[I.name]); });
+    const rows = t.rows.filter(function (r) { return str_(r[I.id]) && str_(r[I.id]) !== 'ARCHIVE' && str_(r[I.name]); });
     const byEvent = {};
     rows.forEach(function (r) { const id = str_(r[I.id]); (byEvent[id] = byEvent[id] || []).push(r); });
 
@@ -423,6 +424,7 @@ function sb_(method, path, payload) {
 }
 
 function syncAll() {
+  syncMatchTabs_();
   const d = build_(), now = new Date().toISOString();
   listAtHomeVenue_();
   writeBonusTab_(d, updateLedger_(d));
@@ -484,9 +486,11 @@ function onOpen() {
     .addItem('Record ranking & rating snapshot', 'recordSnapshot')
     .addItem('Sync website now', 'syncAll')
     .addItem('Fill blank venues', 'fillVenues')
-    .addItem('Include other-venue matches', 'includeOtherVenueMatches')
     .addItem('Set up Net Positive tabs', 'setupNetPositiveTabs')
     .addItem('Copy all matches to Supabase', 'importMatchesToSupabase')
+    .addSeparator()
+    .addItem('Archive: test on a copy', 'archiveTest')
+    .addItem('Archive: switch for real', 'archiveSwitch')
     .addToUi();
 }
 
@@ -686,38 +690,303 @@ function listAtHomeVenue_() {
 //  Copies every row of BP_match / FS_match / NP_match into the Supabase `matches`
 //  table (supabase/matches.sql). Safe to run again: each row is keyed by
 //  "TAB!row", so a re-run updates instead of duplicating. Changes nothing in the sheet.
+//  Only before the switch below — afterwards Supabase is the master copy.
 // ============================================================
 function importMatchesToSupabase() {
-  const ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), report = [];
-  const num = x => (x === '' || x === null || isNaN(Number(x))) ? null : Number(x);
-  const txt = x => (x === '' || x === null) ? null : String(x).trim();
-  VENUES.forEach(v => {
-    const tab = v + '_match', sh = ss.getSheetByName(tab);
-    if (!sh) return;
-    const rows = sh.getDataRange().getValues(), out = [];
-    for (let i = 1; i < rows.length; i++) {
-      const r = rows[i];
-      if (!txt(r[0]) || !txt(r[4])) continue;              // blank or half-filled row
-      const t = String(r[2]).trim().toUpperCase();
-      out.push({
-        import_key: tab + '!' + (i + 1), source: 'sheet-import', venue: v,
-        match_id: txt(r[0]),
-        date: r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'yyyy-MM-dd') : null,
-        type: t[0] === 'A' ? 'Americano' : t[0] === 'T' ? 'Tournament' : 'Personal',
-        stage: txt(r[3]), player_name: txt(r[4]),
-        phone: txt(r[5]) ? String(r[5]).replace(/\D/g, '').slice(-10) : null,
-        partner: txt(r[6]), opp1: txt(r[7]), opp2: txt(r[8]), scores: txt(r[9]),
-        points_for: num(r[10]), points_against: num(r[11]), rank: txt(r[12]),
-        result: txt(r[13]), score: num(r[14]), notes: txt(r[15]),
-      });
-    }
+  if (matchesInSupabase_()) { SpreadsheetApp.getUi().alert('Matches already live in Supabase — nothing to copy.'); return; }
+  const report = [];
+  VENUES.forEach(function (v) {
+    const out = sheetMatchRows_(SS, v);
+    if (!out) return;
     for (let k = 0; k < out.length; k += 500) sb_('post', 'matches?on_conflict=import_key', out.slice(k, k + 500));
-    const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/matches?select=id&limit=1&source=eq.sheet-import&venue=eq.' + v, {
-      method: 'get', muteHttpExceptions: true,
-      headers: { apikey: SB_SERVICE_KEY, Authorization: 'Bearer ' + SB_SERVICE_KEY, Prefer: 'count=exact' },
-    });
-    const inSb = (res.getHeaders()['Content-Range'] || res.getHeaders()['content-range'] || '').split('/')[1];
-    report.push(tab + ': ' + out.length + ' rows in sheet, ' + inSb + ' in Supabase' + (String(out.length) === inSb ? '  ✓' : '  ✗ MISMATCH'));
+    const inSb = sbCount_('matches?select=id&limit=1&source=eq.sheet-import&venue=eq.' + v);
+    report.push(v + '_match: ' + out.length + ' rows in sheet, ' + inSb + ' in Supabase' + (String(out.length) === inSb ? '  ✓' : '  ✗ MISMATCH'));
   });
   SpreadsheetApp.getUi().alert('Matches copied to Supabase\n\n' + report.join('\n'));
+}
+
+// One tab's filled rows in the Supabase `matches` shape (null if the tab doesn't exist).
+function sheetMatchRows_(ss, v) {
+  const tab = v + '_match', sh = ss.getSheetByName(tab), tz = ss.getSpreadsheetTimeZone();
+  if (!sh) return null;
+  const num = function (x) { return (x === '' || x === null || isNaN(Number(x))) ? null : Number(x); };
+  const txt = function (x) { return (x === '' || x === null) ? null : String(x).trim(); };
+  const rows = sh.getDataRange().getValues(), out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!txt(r[0]) || !txt(r[4])) continue;              // blank or half-filled row
+    const t = String(r[2]).trim().toUpperCase();
+    out.push({
+      import_key: tab + '!' + (i + 1), source: 'sheet-import', venue: v,
+      match_id: txt(r[0]),
+      date: r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'yyyy-MM-dd') : null,
+      type: t[0] === 'A' ? 'Americano' : t[0] === 'T' ? 'Tournament' : 'Personal',
+      stage: txt(r[3]), player_name: txt(r[4]),
+      phone: txt(r[5]) ? String(r[5]).replace(/\D/g, '').slice(-10) : null,
+      partner: txt(r[6]), opp1: txt(r[7]), opp2: txt(r[8]), scores: txt(r[9]),
+      points_for: num(r[10]), points_against: num(r[11]), rank: txt(r[12]),
+      result: txt(r[13]), score: num(r[14]), notes: txt(r[15]),
+    });
+  }
+  return out;
+}
+
+function sbHeaders_(extra) {
+  const h = { apikey: SB_SERVICE_KEY, Authorization: 'Bearer ' + SB_SERVICE_KEY };
+  Object.keys(extra || {}).forEach(function (k) { h[k] = extra[k]; });
+  return h;
+}
+function sbCount_(path) {
+  const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/' + path, { method: 'get', muteHttpExceptions: true, headers: sbHeaders_({ Prefer: 'count=exact' }) });
+  return (res.getHeaders()['Content-Range'] || res.getHeaders()['content-range'] || '').split('/')[1];
+}
+
+
+// ============================================================
+//  30 DAYS IN THE SHEET, THE REST IN SUPABASE
+//
+//  Supabase `matches` holds every match. Each *_match tab holds:
+//    1. one row per player who ever played there, in today's order — that order
+//       decides the row order of every rating tab, where Initial R and Manual bonus
+//       are typed per row, so it must never change;
+//    2. ARCHIVE rows: older games summed per player / type / result, with the game
+//       count in column S (Games);
+//    3. every game of the last 30 days, one row each (Games = 1).
+//  The rating tabs count games with SUMIFS(…Games…) instead of COUNTIFS(…), so the
+//  totals — and every rating and rank — come out exactly as before.
+//
+//  DPC menu → Archive: test on a copy   makes a copy of this sheet, switches the copy,
+//                                       and lists any player whose numbers changed.
+//  DPC menu → Archive: switch for real  only after a clean test; keeps a backup copy.
+//  After the switch every sync refreshes the match tabs from Supabase, and the
+//  dashboards' match history comes from Supabase. Add results on the founder page.
+// ============================================================
+const KEEP_DAYS = 30;
+const RATING_TABS = ['BP_Americano', 'BP_tournament', 'BP_final', 'FS_Americano', 'FS_tournament', 'FS_personal', 'FS_final',
+                     'NP_Americano', 'NP_tournament', 'NP_final'];
+const MATCH_FX = {
+  F: '=IF(E#="","",IFERROR(""&INDEX(Player_ID!$A:$A,MATCH(E#,Player_ID!$B:$B,0)),""))',
+  N: '=IF(OR(C#="Americano",K#="",L#=""),"",IF(K#>L#,"W",IF(K#<L#,"L","D")))',
+  O: '=IF(E#="","",IF(C#="Americano",IF(M#="NS",-2,IF(M#="","",IF(M#=1,12,IF(M#=2,10,IF(M#=3,8,IF(M#=4,6,IF(M#=5,5,IF(M#=6,3,IF(M#=7,2,IF(M#=8,1,1)))))))))),IF(C#="Tournament",IF(N#="W",IF(D#="Final",5,IF(D#="Semi",3,IF(D#="Group",1,0))),0),IF(C#="Personal",IF(M#="NS",-2,IF(M#<>"",IF(M#=1,12,IF(M#=2,10,IF(M#=3,8,IF(M#=4,6,IF(M#=5,5,IF(M#=6,3,IF(M#=7,2,IF(M#=8,1,1)))))))),IF(K#="",0,K#))),""))))',
+  Q: '=IF($E#="","",IF(COUNTIF($E$2:$E#,$E#)=1,COUNTIF($Q$1:$Q@,">0")+1,""))',
+  R: '=IF(E#="","",IF(COUNTIF(Player_ID!$B:$B,E#)>0,"yes","ADD TO Player_ID"))',
+};
+function fx_(col, r) { return MATCH_FX[col].split('#').join(r).split('@').join(r - 1); }
+function matchesInSupabase_() { return PropertiesService.getScriptProperties().getProperty('MATCHES_SOURCE') === 'supabase'; }
+
+// Every live match for a venue, oldest first (cached for this run).
+const SB_MATCH_CACHE = {};
+function sbMatches_(v) {
+  if (SB_MATCH_CACHE[v]) return SB_MATCH_CACHE[v];
+  let out = [];
+  for (let from = 0; ; from += 1000) {
+    const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/matches?select=*&deleted=is.false&venue=eq.' + v +
+      '&order=date.asc.nullsfirst,match_id.asc,id.asc&offset=' + from + '&limit=1000', { muteHttpExceptions: true, headers: sbHeaders_() });
+    if (res.getResponseCode() >= 300) throw new Error('Reading Supabase matches failed: ' + res.getContentText());
+    const page = JSON.parse(res.getContentText());
+    out = out.concat(page);
+    if (page.length < 1000) break;
+  }
+  return (SB_MATCH_CACHE[v] = out);
+}
+function cutoff_() {
+  const d = new Date(); d.setDate(d.getDate() - KEEP_DAYS);
+  return Utilities.formatDate(d, SS.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+}
+function r6_(x) { return Math.round(x * 1e6) / 1e6; }   // sums without float dust
+function ymd_(s) { const p = String(s).split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+
+// Rewrites one *_match tab from Supabase rows. Returns [{ id, row, row object }] whose
+// Result / Score the sheet still has to work out (written back by writeBack_).
+function writeMatchTab_(ss, v, rows, cutoff) {
+  const sh = ss.getSheetByName(v + '_match');
+  if (!sh) return [];
+  const last = sh.getLastRow();
+  const roster = [], seen = {};
+  const add = function (n) { n = str_(n); if (n && !seen[n]) { seen[n] = true; roster.push(n); } };
+  if (last > 1) sh.getRange(2, 5, last - 1, 1).getValues().forEach(function (r) { add(r[0]); });   // today's order first
+
+  const old = [], recent = [];
+  rows.forEach(function (r) { (r.date && r.date >= cutoff ? recent : old).push(r); });
+  old.forEach(function (r) { add(r.player_name); });
+  recent.forEach(function (r) { add(r.player_name); });
+
+  // Older games summed per player / type / result / (finished with a rank or not).
+  const groups = {}, byName = {};
+  old.forEach(function (r) {
+    const rk = Number(r.rank), pos = r.rank !== null && r.rank !== '' && !isNaN(rk) && rk > 0;
+    const key = [r.player_name, r.type, r.result || '', pos ? 'p' : 'o'].join('|');
+    let g = groups[key];
+    if (!g) {
+      g = groups[key] = { name: str_(r.player_name), type: r.type, result: r.result || '', pos: pos, n: 0, pf: 0, pa: 0, rank: 0, score: 0 };
+      (byName[g.name] = byName[g.name] || []).push(g);
+    }
+    g.n++; g.pf += num_(r.points_for); g.pa += num_(r.points_against); g.score += num_(r.score);
+    if (pos) g.rank += rk;
+  });
+
+  const out = [], pending = [];
+  const archive = function (name, g) {
+    const r = out.length + 2;
+    out.push(['ARCHIVE', '', g ? g.type : '', '', name, fx_('F', r), '', '', '', '',
+              g ? r6_(g.pf) : '', g ? r6_(g.pa) : '', g && g.pos ? g.rank : '', g ? g.result : '', g ? r6_(g.score) : '',
+              g ? g.n + ' game' + (g.n > 1 ? 's' : '') + ' before ' + cutoff : 'Keeps this player\'s place in the rating tabs',
+              fx_('Q', r), fx_('R', r), g ? g.n : 0]);
+  };
+  roster.forEach(function (n) { archive(n, (byName[n] || [])[0]); });                       // 1. one row per player
+  roster.forEach(function (n) { (byName[n] || []).slice(1).forEach(function (g) { archive(n, g); }); });   // 2. the rest
+  recent.forEach(function (m) {                                                               // 3. last 30 days
+    const r = out.length + 2, rk = Number(m.rank);
+    const res = m.result !== null ? m.result : fx_('N', r), sc = m.score !== null ? m.score : fx_('O', r);
+    out.push([m.match_id, ymd_(m.date), m.type, m.stage || '', m.player_name, fx_('F', r), m.partner || '', m.opp1 || '', m.opp2 || '',
+              m.scores || '', m.points_for === null ? '' : m.points_for, m.points_against === null ? '' : m.points_against,
+              m.rank === null ? '' : (isNaN(rk) ? m.rank : rk), res, sc, m.notes || '', fx_('Q', r), fx_('R', r), 1]);
+    if (m.result === null || m.score === null) pending.push({ id: m.id, row: r, m: m });
+  });
+
+  if (last > 1) sh.getRange(2, 1, last - 1, 19).clearContent();
+  sh.getRange(1, 19).setValue('Games (auto)');
+  if (out.length) sh.getRange(2, 1, out.length, 19).setValues(out);
+  return pending;
+}
+
+// The sheet worked out Result / Score for new games: store them in Supabase.
+function writeBack_(ss, v, pending) {
+  if (!pending.length) return;
+  const sh = ss.getSheetByName(v + '_match');
+  pending.forEach(function (p) {
+    const nv = sh.getRange(p.row, 14, 1, 2).getValues()[0];
+    sb_('patch', 'matches?id=eq.' + p.id, { result: str_(nv[0]) || null, score: str_(nv[1]) === '' ? null : num_(nv[1]), updated_at: new Date().toISOString() });
+  });
+}
+
+// COUNTIFS(BP_match!…) → SUMIFS(BP_match!$S:$S, …) in every rating tab, so ARCHIVE rows count as their Games.
+function weightFormulas_(ss) {
+  let n = 0;
+  RATING_TABS.forEach(function (t) {
+    const sh = ss.getSheetByName(t);
+    if (!sh || sh.getLastRow() < 2) return;
+    const rows = sh.getLastRow() - 1, cols = sh.getLastColumn(), fs = sh.getRange(2, 1, rows, cols).getFormulas();
+    for (let c = 0; c < cols; c++) {
+      let start = -1, run = [];
+      const flush = function () { if (run.length) sh.getRange(start + 2, c + 1, run.length, 1).setFormulas(run); start = -1; run = []; };
+      for (let i = 0; i < rows; i++) {
+        const f = fs[i][c];
+        if (f && /COUNTIFS\((BP|FS|NP)_match!/.test(f)) {
+          if (start < 0) start = i;
+          run.push([f.replace(/COUNTIFS\((BP|FS|NP)_match!/g, 'SUMIFS($1_match!$S:$S,$1_match!')]);
+          n++;
+        } else flush();
+      }
+      flush();
+    }
+  });
+  return n;
+}
+
+// What every rating tab shows, cell by cell.
+function snapshot_(ss) {
+  const o = {};
+  RATING_TABS.forEach(function (t) { const sh = ss.getSheetByName(t); if (sh) o[t] = sh.getDataRange().getDisplayValues(); });
+  return o;
+}
+function compare_(a, b) {
+  const diffs = [];
+  Object.keys(a).forEach(function (t) {
+    const A = a[t], B = b[t] || [], head = A[0];
+    for (let i = 1; i < Math.max(A.length, B.length); i++) {
+      const ra = A[i] || [], rb = B[i] || [];
+      for (let c = 0; c < Math.max(ra.length, rb.length); c++) {
+        if (String(ra[c] || '') !== String(rb[c] || '')) diffs.push(t + ' row ' + (i + 1) + ' (' + (ra[0] || rb[0]) + ') ' + head[c] + ': ' + (ra[c] || '—') + ' → ' + (rb[c] || '—'));
+      }
+    }
+  });
+  return diffs;
+}
+
+// Fresh copy of the sheet's matches into Supabase (before the switch only).
+function reimport_() {
+  VENUES.forEach(function (v) {
+    const out = sheetMatchRows_(SS, v);
+    if (!out) return;
+    sb_('delete', 'matches?source=eq.sheet-import&venue=eq.' + v);
+    for (let k = 0; k < out.length; k += 500) sb_('post', 'matches', out.slice(k, k + 500));
+  });
+}
+
+function switch_(ss) {
+  const before = snapshot_(ss), cutoff = cutoff_();
+  const n = weightFormulas_(ss);
+  const pending = {};
+  VENUES.forEach(function (v) { pending[v] = writeMatchTab_(ss, v, sbMatches_(v), cutoff); });
+  SpreadsheetApp.flush();
+  return { diffs: compare_(before, snapshot_(ss)), formulas: n, pending: pending, cutoff: cutoff };
+}
+
+function archiveTest() {
+  const ui = SpreadsheetApp.getUi();
+  if (matchesInSupabase_()) { ui.alert('Already switched.'); return; }
+  reimport_();
+  const name = 'DPC ratings — archive test ' + Utilities.formatDate(new Date(), SS.getSpreadsheetTimeZone(), 'd MMM HH:mm');
+  const copy = SpreadsheetApp.openById(DriveApp.getFileById(SS.getId()).makeCopy(name).getId());
+  const r = switch_(copy);
+  const props = PropertiesService.getScriptProperties();
+  if (r.diffs.length) props.deleteProperty('archiveTestOk'); else props.setProperty('archiveTestOk', String(Date.now()));
+  ui.alert('Archive test on a copy\n\n' + r.formulas + ' formulas now count Games. Games before ' + r.cutoff + ' are archived.\n\n' +
+    (r.diffs.length ? r.diffs.length + ' numbers changed — NOT safe to switch yet:\n' + r.diffs.slice(0, 15).join('\n') + (r.diffs.length > 15 ? '\n…' : '')
+                    : 'Every rating, rank and total is unchanged. Safe to switch for real.') +
+    '\n\nTest copy: ' + copy.getUrl());
+}
+
+function archiveSwitch() {
+  const ui = SpreadsheetApp.getUi(), props = PropertiesService.getScriptProperties();
+  if (matchesInSupabase_()) { ui.alert('Already switched.'); return; }
+  if (Date.now() - Number(props.getProperty('archiveTestOk') || 0) > 3 * 3600 * 1000) { ui.alert('Run DPC → Archive: test on a copy first (it must come back clean, within the last 3 hours).'); return; }
+  if (ui.alert('Switch for real?', 'A backup copy of this sheet is made first. After this, add results on the founder page — the match tabs become a read-only copy of the last ' + KEEP_DAYS + ' days.', ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    reimport_();
+    const backup = DriveApp.getFileById(SS.getId()).makeCopy('DPC ratings — backup before archive ' + Utilities.formatDate(new Date(), SS.getSpreadsheetTimeZone(), 'd MMM HH:mm'));
+    const r = switch_(SS);
+    if (r.diffs.length) { ui.alert(r.diffs.length + ' numbers changed — stopped. Restore from the backup: ' + backup.getUrl() + '\n\n' + r.diffs.slice(0, 15).join('\n')); return; }
+    VENUES.forEach(function (v) { writeBack_(SS, v, r.pending[v]); });
+    props.setProperty('MATCHES_SOURCE', 'supabase');
+    VENUES.forEach(function (v) {
+      const sh = SS.getSheetByName(v + '_match');
+      if (sh) sh.protect().setDescription('Copy of Supabase — add results on the founder page').setWarningOnly(true);
+    });
+    ui.alert('Switched. Ratings unchanged.\n\nMatch tabs now show the last ' + KEEP_DAYS + ' days plus ARCHIVE rows. Add results on the founder page.\nBackup: ' + backup.getUrl());
+  } finally { lock.releaseLock(); }
+}
+
+// After the switch: refresh the match tabs from Supabase when something changed (or a day passed).
+function syncMatchTabs_() {
+  if (!matchesInSupabase_()) return;
+  const props = PropertiesService.getScriptProperties(), cutoff = cutoff_();
+  VENUES.forEach(function (v) {
+    if (!hasTab_(v + '_match')) return;
+    const rows = sbMatches_(v);
+    const fp = rows.length + '|' + rows.reduce(function (m, r) { return Math.max(m, r.id); }, 0) + '|' + cutoff;
+    if (props.getProperty('matchTab_' + v) === fp) return;
+    const pending = writeMatchTab_(SS, v, rows, cutoff);
+    SpreadsheetApp.flush();
+    writeBack_(SS, v, pending);
+    pending.forEach(function (p) { const v2 = SS.getSheetByName(v + '_match').getRange(p.row, 14, 1, 2).getValues()[0]; p.m.result = str_(v2[0]) || null; p.m.score = str_(v2[1]) === '' ? null : num_(v2[1]); });
+    props.setProperty('matchTab_' + v, fp);
+  });
+}
+
+// Matches for build_(): from Supabase after the switch, else from the tab. Same { head, rows, col } shape.
+function matchTab_(k) {
+  if (!matchesInSupabase_()) return hasTab_(k + '_match') ? tab_(k + '_match') : null;
+  const head = ['Match ID', 'Date', 'Type', 'Stage', 'Player Name', 'Contact Number', 'Partner', 'Opp 1', 'Opp 2', 'Scores',
+                'Points For', 'Points Against', 'Rank', 'Result', 'Score', 'Notes'];
+  const pid = tab_('Player_ID'), iN = pid.col('Name'), iP = pid.col('Contact Number'), phone = {};
+  pid.rows.forEach(function (r) { if (str_(r[iN])) phone[str_(r[iN])] = d10_(r[iP]); });
+  const rows = sbMatches_(k).map(function (m) {
+    return [m.match_id, m.date ? ymd_(m.date) : '', m.type, m.stage || '', m.player_name, m.phone || phone[m.player_name] || '',
+            m.partner || '', m.opp1 || '', m.opp2 || '', m.scores || '', m.points_for === null ? '' : m.points_for,
+            m.points_against === null ? '' : m.points_against, m.rank === null ? '' : m.rank, m.result || '', m.score === null ? '' : m.score, m.notes || ''];
+  });
+  return { head: head, rows: rows, col: function (label) { const l = label.toLowerCase(); return head.findIndex(function (h) { return h.toLowerCase().indexOf(l) === 0; }); } };
 }
