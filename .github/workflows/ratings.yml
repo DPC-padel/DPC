@@ -1,0 +1,22 @@
+# DPC ratings — runs ratings/run.py when the Rating&Ranking sheet asks (DPC → Calculate),
+# or by hand from the Actions tab. Needs the SUPABASE_SERVICE_KEY repository secret.
+name: Ratings
+on:
+  repository_dispatch:
+    types: [calculate-ratings]
+  workflow_dispatch:
+concurrency:
+  group: ratings
+  cancel-in-progress: false
+jobs:
+  calculate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ratings
+      - run: python3 ratings/run.py
+        env:
+          SUPABASE_URL: https://zruqzybdpniofxbcwuat.supabase.co
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
