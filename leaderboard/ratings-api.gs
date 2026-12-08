@@ -432,6 +432,7 @@ function onOpen() {
     .addItem('Fill blank venues', 'fillVenues')
     .addItem('Include other-venue matches', 'includeOtherVenueMatches')
     .addItem('Set up Net Positive tabs', 'setupNetPositiveTabs')
+    .addItem('Copy all matches to Supabase', 'importMatchesToSupabase')
     .addToUi();
 }
 
@@ -623,4 +624,46 @@ function listAtHomeVenue_() {
     adj.getRange(row + i, 16).setValue('Listed at home venue (plays only at the other venue)');
   });
   return add.length;
+}
+
+
+// ============================================================
+//  MATCHES → SUPABASE — DPC menu → Copy all matches to Supabase
+//  Copies every row of BP_match / FS_match / NP_match into the Supabase `matches`
+//  table (supabase/matches.sql). Safe to run again: each row is keyed by
+//  "TAB!row", so a re-run updates instead of duplicating. Changes nothing in the sheet.
+// ============================================================
+function importMatchesToSupabase() {
+  const ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), report = [];
+  const num = x => (x === '' || x === null || isNaN(Number(x))) ? null : Number(x);
+  const txt = x => (x === '' || x === null) ? null : String(x).trim();
+  VENUES.forEach(v => {
+    const tab = v + '_match', sh = ss.getSheetByName(tab);
+    if (!sh) return;
+    const rows = sh.getDataRange().getValues(), out = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!txt(r[0]) || !txt(r[4])) continue;              // blank or half-filled row
+      const t = String(r[2]).trim().toUpperCase();
+      out.push({
+        import_key: tab + '!' + (i + 1), source: 'sheet-import', venue: v,
+        match_id: txt(r[0]),
+        date: r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'yyyy-MM-dd') : null,
+        type: t[0] === 'A' ? 'Americano' : t[0] === 'T' ? 'Tournament' : 'Personal',
+        stage: txt(r[3]), player_name: txt(r[4]),
+        phone: txt(r[5]) ? String(r[5]).replace(/\D/g, '').slice(-10) : null,
+        partner: txt(r[6]), opp1: txt(r[7]), opp2: txt(r[8]), scores: txt(r[9]),
+        points_for: num(r[10]), points_against: num(r[11]), rank: txt(r[12]),
+        result: txt(r[13]), score: num(r[14]), notes: txt(r[15]),
+      });
+    }
+    for (let k = 0; k < out.length; k += 500) sb_('post', 'matches?on_conflict=import_key', out.slice(k, k + 500));
+    const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/matches?select=id&source=eq.sheet-import&venue=eq.' + v, {
+      method: 'head', muteHttpExceptions: true,
+      headers: { apikey: SB_SERVICE_KEY, Authorization: 'Bearer ' + SB_SERVICE_KEY, Prefer: 'count=exact' },
+    });
+    const inSb = (res.getHeaders()['Content-Range'] || res.getHeaders()['content-range'] || '').split('/')[1];
+    report.push(tab + ': ' + out.length + ' rows in sheet, ' + inSb + ' in Supabase' + (String(out.length) === inSb ? '  ✓' : '  ✗ MISMATCH'));
+  });
+  SpreadsheetApp.getUi().alert('Matches copied to Supabase\n\n' + report.join('\n'));
 }
