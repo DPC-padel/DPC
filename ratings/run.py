@@ -55,6 +55,14 @@ def build(state, matches):
     for m in sorted(matches, key=import_order):
         order.setdefault(m["venue"], []).append(m["player_name"])
     inputs = {(i["venue"], key(i["name"])): i for i in state.get("inputs", [])}
+    # No Initial R in Inputs → the player's Self Rating from Player_ID (new players need no Inputs row).
+    for p in state.get("players", []):
+        s = num(p.get("self"))
+        if s is not None:
+            for v in VENUES:
+                i = inputs.get((v, key(p["name"])), {})
+                if num(i.get("initial_r")) is None:
+                    inputs[(v, key(p["name"]))] = dict(i, initial_r=s)
     bonus = {}
     for b in state.get("bonus", []):
         t = bonus.setdefault(key(b["name"]), {})

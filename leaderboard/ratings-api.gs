@@ -82,11 +82,109 @@ function doGet(e) {
 function doPost(e) {
   let body = {};
   try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) {}
-  if (body.action === 'readBoard') {
-    try { return json_(readBoard_(body)); }
+  const fn = { readBoard: readBoard_, players: listPlayers_, savePlayer: savePlayer_ }[body.action];
+  if (fn) {
+    try { return json_(fn(body)); }
     catch (err) { return json_({ success: false, message: String(err && err.message || err) }); }
   }
   return doGet(e);
+}
+
+// Same admin password as the founder page, checked by Supabase.
+function adminOk_(pw) {
+  const chk = UrlFetchApp.fetch(SB_URL + '/rest/v1/rpc/admin_next_match_id', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: SB_PUBLISHABLE, Authorization: 'Bearer ' + SB_PUBLISHABLE },
+    payload: JSON.stringify({ pw: pw || '', v: 'BP', t: 'Americano' }),
+  });
+  return chk.getResponseCode() < 300;
+}
+
+// ============================================================
+//  PLAYERS — founder page → Players. Edits Player_ID and Inputs;
+//  the founder page then pings ?action=sync to recalculate.
+// ============================================================
+function listPlayers_(body) {
+  if (!adminOk_(body.pw)) return { success: false, message: 'Please sign in again.' };
+  const pid = tab_('Player_ID');
+  const c = { name: pid.col('Name'), phone: pid.col('Contact Number'), self: pid.col('Self Rating'), venue: pid.col('Venue'), girls: pid.col('Girls') };
+  const cell = function (r, i) { return i < 0 ? '' : r[i]; };
+  const inputs = {}, rated = {};
+  const sh = SS.getSheetByName('Inputs');
+  if (sh) sh.getDataRange().getValues().slice(1).forEach(function (r) {
+    const k = str_(r[1]).toLowerCase(), v = str_(r[0]);
+    if (k && VENUES.indexOf(v) >= 0) (inputs[k] = inputs[k] || {})[v] = { initial: r[2], manual: r[3] };
+  });
+  VENUES.forEach(function (v) {
+    if (!hasTab_(v + '_final')) return;
+    const t = tab_(v + '_final'), iN = t.col('Name'), iR = t.col('Rating'), iM = t.col('Matches played');
+    t.rows.forEach(function (r) {
+      const k = str_(r[iN]).toLowerCase();
+      if (k) (rated[k] = rated[k] || {})[v] = { rating: round2_(r[iR]), played: num_(r[iM]) };
+    });
+  });
+  const seen = {}, players = [];
+  pid.rows.forEach(function (r) {
+    const n = str_(cell(r, c.name)), k = n.toLowerCase();
+    if (!n || seen[k]) return;
+    seen[k] = true;
+    players.push({ name: n, phone: d10_(cell(r, c.phone)), self: cell(r, c.self), venue: venue_(cell(r, c.venue)),
+                   girls: /^(true|yes|y|1)$/i.test(str_(cell(r, c.girls))), inputs: inputs[k] || {}, rated: rated[k] || {} });
+  });
+  // Played but not in Player_ID yet (new names from results).
+  Object.keys(rated).forEach(function (k) {
+    if (seen[k]) return;
+    const v = Object.keys(rated[k])[0], t = tab_(v + '_final'), iN = t.col('Name');
+    const row = t.rows.filter(function (r) { return str_(r[iN]).toLowerCase() === k; })[0];
+    players.push({ name: str_(row[iN]), phone: '', self: '', venue: '', girls: false, inputs: inputs[k] || {}, rated: rated[k], missing: true });
+  });
+  return { success: true, players: players, girlsColumn: c.girls >= 0 };
+}
+
+function savePlayer_(body) {
+  if (!adminOk_(body.pw)) return { success: false, message: 'Please sign in again.' };
+  const p = body.player || {}, name = str_(p.name), k = name.toLowerCase();
+  if (!name) return { success: false, message: 'Name is missing.' };
+  const bad = function (v) { return str_(v) !== '' && isNaN(Number(v)); };
+  if (bad(p.self)) return { success: false, message: 'Self rating must be a number.' };
+  const ins = p.inputs || {};
+  for (const v in ins) if (bad(ins[v].initial) || bad(ins[v].manual)) return { success: false, message: v + ': Initial R and Manual bonus must be numbers.' };
+  const numOr = function (v) { return str_(v) === '' ? '' : Number(v); };
+
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    // Player_ID: update the row with this name, or add one.
+    const sh = SS.getSheetByName('Player_ID'), t = tab_('Player_ID');
+    const iN = t.col('Name');
+    const set = { 'Contact Number': d10_(p.phone), 'Self Rating': numOr(p.self), 'Venue': p.venue ? venue_(p.venue) : '' };
+    if (t.col('Girls') >= 0) set['Girls'] = p.girls ? 'Yes' : '';
+    let at = t.rows.findIndex(function (r) { return str_(r[iN]).toLowerCase() === k; });
+    if (at < 0 && !p.isNew) return { success: false, message: name + ' is not in Player_ID.' };
+    if (at >= 0 && p.isNew) return { success: false, message: name + ' is already in Player_ID — pick them from the list.' };
+    if (at < 0) {
+      const row = t.head.map(function () { return ''; });
+      row[iN] = name;
+      sh.appendRow(row);
+      at = t.rows.length;
+    }
+    Object.keys(set).forEach(function (label) {
+      const i = t.col(label);
+      if (i >= 0) sh.getRange(at + 2, i + 1).setValue(set[label]);
+    });
+
+    // Inputs: Initial R and Manual bonus per venue (Weighted sum override and Note left as they are).
+    const ip = SS.getSheetByName('Inputs');
+    if (ip) {
+      const vals = ip.getDataRange().getValues();
+      VENUES.forEach(function (v) {
+        const want = ins[v] || {}, init = numOr(want.initial), man = numOr(want.manual);
+        const r = vals.findIndex(function (row, j) { return j > 0 && str_(row[0]) === v && str_(row[1]).toLowerCase() === k; });
+        if (r > 0) ip.getRange(r + 1, 3, 1, 2).setValues([[init, man]]);
+        else if (init !== '' || man !== '') ip.appendRow([v, name, init, man, '', '']);
+      });
+    }
+  } finally { lock.releaseLock(); }
+  return { success: true };
 }
 
 // ============================================================
@@ -99,13 +197,7 @@ const SB_PUBLISHABLE = 'sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy';
 function readBoard_(body) {
   const key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_KEY');
   if (!key) return { success: false, message: 'Photo reading is not switched on yet — use Upload sheet for now.' };
-  // Same admin password as the founder page, checked by Supabase.
-  const chk = UrlFetchApp.fetch(SB_URL + '/rest/v1/rpc/admin_next_match_id', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { apikey: SB_PUBLISHABLE, Authorization: 'Bearer ' + SB_PUBLISHABLE },
-    payload: JSON.stringify({ pw: body.pw || '', v: 'BP', t: 'Americano' }),
-  });
-  if (chk.getResponseCode() >= 300) return { success: false, message: 'Please sign in again.' };
+  if (!adminOk_(body.pw)) return { success: false, message: 'Please sign in again.' };
   if (!body.image) return { success: false, message: 'No photo received.' };
 
   const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
@@ -451,10 +543,11 @@ function syncAll() {
 // Locked + debounced: overlapping pings can't stack; a burst collapses into one sync.
 function syncNow_() {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return { ok: true, skipped: 'a sync is already running' };
+  // Skipped pings queue one more sync a minute out, so a change saved mid-sync isn't lost.
+  if (!lock.tryLock(1000)) { onSheetChange(); return { ok: true, skipped: 'a sync is already running — another one is queued' }; }
   try {
     const props = PropertiesService.getScriptProperties();
-    if (Date.now() - Number(props.getProperty('lastSyncAt') || 0) < 15000) return { ok: true, skipped: 'synced <15s ago' };
+    if (Date.now() - Number(props.getProperty('lastSyncAt') || 0) < 15000) { onSheetChange(); return { ok: true, skipped: 'synced <15s ago — another one is queued' }; }
     syncAll();
     props.setProperty('lastSyncAt', String(Date.now()));
     return { ok: true, synced: true };
@@ -844,8 +937,9 @@ function ratingState_(requestId) {
   const cb = SS.getSheetByName('Competitive_bonus');
   const bonus = cb ? cb.getDataRange().getValues().slice(1).filter(function (r) { return str_(r[0]); })
     .map(function (r) { return { name: str_(r[0]), BP: r[2], FS: r[3], NP: r[4] }; }) : [];
-  const pid = tab_('Player_ID'), iN = pid.col('Name'), iP = pid.col('Contact Number');
-  const players = pid.rows.filter(function (r) { return str_(r[iN]); }).map(function (r) { return { name: str_(r[iN]), phone: str_(r[iP]) }; });
+  const pid = tab_('Player_ID'), iN = pid.col('Name'), iP = pid.col('Contact Number'), iS = pid.col('Self Rating');
+  const players = pid.rows.filter(function (r) { return str_(r[iN]); })
+    .map(function (r) { return { name: str_(r[iN]), phone: str_(r[iP]), self: iS < 0 || str_(r[iS]) === '' ? null : r[iS] }; });
   return { request_id: requestId, inputs: ratingInputs_(), adjustments: adj, bonus: bonus, players: players };
 }
 

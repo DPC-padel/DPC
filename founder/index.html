@@ -183,6 +183,18 @@ select.inp{cursor:pointer;}
 .mdl{background:#fff;border-radius:18px;width:100%;max-width:440px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25);}
 .mdl h3{font-size:1.2rem;font-weight:700;margin-bottom:16px;}
 .fld{margin-bottom:12px;}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 18px;max-width:1000px;align-items:start;}
+.pgrid .gcard{max-width:none;}
+.plist{max-height:520px;overflow:auto;margin-top:10px;}
+.prow{display:flex;justify-content:space-between;gap:10px;width:100%;padding:10px 8px;border:none;border-bottom:1px solid var(--line);background:none;font-family:inherit;font-size:.86rem;color:var(--ink);text-align:left;cursor:pointer;border-radius:8px;}
+.prow:hover,.prow.on{background:var(--accent-soft);}
+.prow small{color:var(--muted2);white-space:nowrap;}
+.prow small.new{color:#a07800;font-weight:600;}
+.pven{display:grid;grid-template-columns:48px 1fr 1fr;gap:8px 12px;align-items:center;font-size:.86rem;}
+.pven .h{font-size:.68rem;color:var(--muted2);}
+.pven .inp{height:42px;}
+@media (max-width:900px){ .pgrid{grid-template-columns:1fr;} }
+
 .fld label{display:block;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted2);margin-bottom:6px;}
 .mdl-acts{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;align-items:center;}
 
@@ -245,6 +257,7 @@ select.inp{cursor:pointer;}
    <button class="mtab on" data-v="overview">Dashboard</button>
    <button class="mtab" data-v="games">Games</button>
    <button class="mtab" data-v="results">Results</button>
+   <button class="mtab" data-v="players">Players</button>
    <button class="mtab" data-v="collaterals">Collaterals</button>
  </div>
  <div class="layout">
@@ -267,6 +280,10 @@ select.inp{cursor:pointer;}
       <button class="ni" data-v="results">
         <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
         Results
+      </button>
+      <button class="ni" data-v="players">
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6"/></svg>
+        Players
       </button>
       <button class="ni" data-v="collaterals">
         <svg viewBox="0 0 24 24"><path d="M4 4h6l2 2h8v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
@@ -434,6 +451,22 @@ select.inp{cursor:pointer;}
          <h2>Recent results</h2>
          <div class="gs">Last 30 days, from Supabase.</div>
          <div id="rRecent"><div class="empty">Loading…</div></div>
+       </div>
+     </div>
+   </div>
+
+   <div class="view" id="view-players">
+     <div class="wrap">
+       <div class="top"><div><h1><span class="slash">//</span> Players</h1>
+         <div class="sub">Phone, self rating and starting rating. Saving updates the sheet and recalculates the ratings.</div></div></div>
+       <div id="pMissing"></div>
+       <div class="pgrid">
+         <div class="gcard">
+           <input class="inp" id="pSearch" placeholder="Search name or phone"/>
+           <div id="pList" class="plist"><div class="empty">Loading…</div></div>
+           <button type="button" class="icon-btn" id="pNew" style="width:100%;margin-top:12px">+ New player</button>
+         </div>
+         <div class="gcard" id="pForm"><div class="empty">Pick a player to edit.</div></div>
        </div>
      </div>
    </div>
@@ -1356,7 +1389,10 @@ async function saveResults(){
       match_id: mid, venue, date, type: "Americano", player_name: r.name,
       phone: (R_PLAYERS.find(p => p.name === r.name) || {}).phone || "",
       scores: r.rounds.join(","), points_for: Number(r.total), rank: String(sorted.indexOf(Number(r.total)) + 1) })) });
-    gMsg("rMsg", true, `Saved ${mid} · ${n} players. The sheet and leaderboard update in about a minute.`); R_ROWS = []; renderResults(); loadRecent();
+    const fresh = R_ROWS.filter(r => !R_PLAYERS.some(p => p.name.toLowerCase() === r.name.toLowerCase())).length;
+    gMsg("rMsg", true, `Saved ${mid} · ${n} players. The sheet and leaderboard update in about a minute.`);
+    if (fresh) { $("rMsg").firstChild.insertAdjacentHTML("beforeend", ` <a href="#" data-v="players" style="color:inherit;font-weight:700">Add ${fresh} new player${fresh>1?"s":""} →</a>`); P_LIST = null; bindViews($("rMsg")); }
+    R_ROWS = []; renderResults(); loadRecent();
     fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {});
   } catch (e) { window.DPC?.report("Founder: save results", e); gMsg("rMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
 }
@@ -1378,6 +1414,75 @@ async function loadRecent(){
 let R_LOADED = false;
 function loadResults(){ if (R_LOADED) return; R_LOADED = true; $("rDate").value = new Date().toLocaleDateString("en-CA"); loadRecent(); }
 
+// ── Players: Player_ID and Inputs in the ratings sheet, through the Ratings API ──
+let P_LIST = null, P_SEL = null;
+const P_VENUES = { "": "Blank (all boards)", "Breakpoint": "Break Point", "First Serve": "First Serve", "Net Positive": "Net Positive" };
+async function apiPost(body){
+  const res = await fetch(CONFIG.RATINGS_API, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ...body, pw: adminPassword() }) });
+  const j = await res.json();
+  if (!j.success) throw new Error(j.message || "Something went wrong");
+  return j;
+}
+async function loadPlayers(force){
+  if (P_LIST && !force) return renderPlayers();
+  $("pList").innerHTML = `<div class="empty">Loading…</div>`;
+  try { P_LIST = (await apiPost({ action: "players" })).players; renderPlayers(); }
+  catch (e) { $("pList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+const pRated = p => Object.keys(p.rated || {}).map(v => `${v} ${Number(p.rated[v].rating).toFixed(2)}`).join(" · ") || "No matches";
+function renderPlayers(){
+  const q = $("pSearch").value.trim().toLowerCase(), miss = P_LIST.filter(p => p.missing);
+  $("pMissing").innerHTML = miss.length ? `<div class="gmsg" style="background:rgba(160,120,0,.1);color:#a07800;max-width:1000px;margin:18px 0 0">${miss.length} name${miss.length>1?"s":""} from results ${miss.length>1?"aren't":"isn't"} on the player list yet: ${miss.slice(0,8).map(p => `<a href="#" data-p="${esc(p.name)}" style="color:inherit;font-weight:700">${esc(p.name)}</a>`).join(", ")}${miss.length>8?" …":""}</div>` : "";
+  const list = P_LIST.filter(p => !q || p.name.toLowerCase().includes(q) || (p.phone || "").includes(q))
+    .sort((a,b) => (b.missing?1:0) - (a.missing?1:0) || a.name.localeCompare(b.name));
+  $("pList").innerHTML = list.length ? list.slice(0, 200).map(p => `<button type="button" class="prow ${P_SEL && P_SEL.name === p.name ? "on" : ""}" data-p="${esc(p.name)}"><span>${esc(p.name)}</span><small class="${p.missing?"new":""}">${p.missing ? "New" : esc(pRated(p))}</small></button>`).join("")
+    : `<div class="empty">No players match.</div>`;
+  document.querySelectorAll("#pList [data-p], #pMissing [data-p]").forEach(b => b.onclick = e => { e.preventDefault(); editPlayer(P_LIST.find(p => p.name === b.dataset.p)); });
+}
+function editPlayer(p){
+  p = p || { name: "", phone: "", self: "", venue: "", girls: false, inputs: {}, rated: {}, isNew: true };
+  P_SEL = p; renderPlayers();
+  const isNew = !!(p.isNew || p.missing), self = p.self === "" || p.self == null ? "" : String(p.self);
+  const played = Object.keys(p.rated || {}).map(v => `${v}: ${p.rated[v].played} match${p.rated[v].played === 1 ? "" : "es"}, rating ${Number(p.rated[v].rating).toFixed(2)}`).join(" · ");
+  const inp = (v, f) => { const x = (p.inputs[v] || {})[f]; return x === "" || x == null ? "" : String(x); };
+  $("pForm").innerHTML = `
+    <h2>${p.name ? esc(p.name) : "New player"}</h2>
+    <div class="gs">${esc(played || "No matches yet")}${isNew && p.name ? " · not on the player list yet" : ""}</div>
+    <div class="fgrid">
+      ${p.name ? "" : `<div class="fld ff"><label>Name</label><input class="inp" id="pfName" placeholder="Full name, as on the results"/></div>`}
+      <div class="fld"><label>Phone</label><input class="inp" id="pfPhone" inputmode="numeric" value="${esc(p.phone)}" placeholder="10 digits"/></div>
+      <div class="fld"><label>Self rating</label><input class="inp" id="pfSelf" inputmode="decimal" value="${esc(self)}" placeholder="3.0"/></div>
+      <div class="fld"><label>Home venue</label><select class="inp" id="pfVenue">${Object.entries(P_VENUES).map(([k,l]) => `<option value="${k}" ${p.venue === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="fld"><label>Girls board</label><select class="inp" id="pfGirls"><option value="">No</option><option value="1" ${p.girls ? "selected" : ""}>Yes</option></select></div>
+    </div>
+    <div class="pven">
+      <span></span><span class="h">Initial R</span><span class="h">Manual bonus</span>
+      ${["BP","FS","NP"].map(v => `<b>${v}</b><input class="inp" data-ven="${v}" data-f="initial" inputmode="decimal" value="${esc(inp(v,"initial"))}" placeholder="self rating"/><input class="inp" data-ven="${v}" data-f="manual" inputmode="decimal" value="${esc(inp(v,"manual"))}" placeholder="0"/>`).join("")}
+    </div>
+    <div class="fgrid"><div class="hint ff" style="margin-top:8px">Empty Initial R uses the self rating.</div></div>
+    <div id="pMsg"></div>
+    <button class="cta" id="pSave" style="margin-top:18px">Save and recalculate</button>`;
+  if (innerWidth <= 900) $("pForm").scrollIntoView({ behavior: "smooth" });
+  $("pSave").onclick = async () => {
+    const name = p.name || $("pfName").value.trim(), phone = $("pfPhone").value.replace(/\D/g, "");
+    if (!name) return gMsg("pMsg", false, "Enter the name.");
+    if (phone && phone.length < 10) return gMsg("pMsg", false, "Phone needs 10 digits.");
+    const inputs = {};
+    $("pForm").querySelectorAll("[data-ven]").forEach(el => { (inputs[el.dataset.ven] ||= {})[el.dataset.f] = el.value.trim(); });
+    const btn = $("pSave"); btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      await apiPost({ action: "savePlayer", player: { name, phone, self: $("pfSelf").value.trim(), venue: $("pfVenue").value, girls: $("pfGirls").value === "1", inputs, isNew } });
+      fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {});
+      R_PLAYERS = null;
+      await loadPlayers(true);
+      editPlayer(P_LIST.find(x => x.name.toLowerCase() === name.toLowerCase()));
+      gMsg("pMsg", true, "Saved. Ratings and the leaderboard update in about a minute.");
+    } catch (e) { gMsg("pMsg", false, e.message); btn.disabled = false; btn.textContent = "Save and recalculate"; }
+  };
+}
+$("pSearch").addEventListener("input", () => P_LIST && renderPlayers());
+$("pNew").addEventListener("click", () => editPlayer(null));
+
 // ── view switching ──
 function showView(v){
   const games = v.startsWith("games");   // games, games-new, games-rsvps share one view
@@ -1389,6 +1494,7 @@ function showView(v){
   window.scrollTo(0,0);
   if (v==="collaterals") renderCollaterals();
   if (v==="results") loadResults();
+  if (v==="players") loadPlayers();
   if (games && !G_LOADED) loadGames();
 }
 const bindViews = root => root.querySelectorAll("[data-v]").forEach(b=>b.addEventListener("click",e=>{ e.preventDefault(); showView(b.dataset.v); }));
