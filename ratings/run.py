@@ -124,6 +124,12 @@ def main():
     state = sb("GET", "rating_state?kind=eq.input&select=payload")[0]["payload"]
     rid = state.get("request_id")
     try:
+        try:   # player-added games nobody answered in 24h count now (supabase/player-games.sql)
+            n = sb("POST", "rpc/player_games_tick", {})
+            if n:
+                print(f"{n} player game(s) counted after 24h without an answer")
+        except Exception:
+            pass
         matches = all_matches()
         try:
             state["seeds"] = sb("GET", "player_seeds?select=name_key,venue,seed")
