@@ -358,8 +358,8 @@
   /* DPC Sundays: tournament results (photos from Instagram, img/sundays/) */
   #sundays { background: var(--bg); text-align: center; padding: 112px 40px 96px; }
   .sun-inner { max-width: 760px; margin: 0 auto; }
-  .sun-date { font-family: var(--font-display); font-size: clamp(28px, 4vw, 40px); line-height: 1.1; margin: 0 0 8px; }
-  .sun-sub { font-size: 13px; color: rgba(0,0,0,.5); margin: 0 0 32px; letter-spacing: .3px; }
+  .sun-title { margin-bottom: 28px; }
+  .sun-meta { margin-bottom: 40px; }
   .sun-latest { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
   .sun-card { position: relative; display: block; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; background: #111; aspect-ratio: 1078/1350; box-shadow: 0 10px 30px rgba(0,0,0,.08); transition: transform .25s, box-shadow .25s; }
   .sun-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,.14); }
@@ -706,9 +706,9 @@ video::-webkit-media-controls-fullscreen-button {
 <!-- DPC SUNDAYS: results from our Instagram posts; add a new Sunday at the top of SUNDAYS below -->
 <section id="sundays" aria-labelledby="sunTitle">
   <div class="sun-inner">
-    <div class="section-eyebrow">DPC Sundays · Latest results</div>
-    <h2 class="sun-date" id="sunTitle"></h2>
-    <p class="sun-sub" id="sunSub"></p>
+    <div class="section-eyebrow">DPC Sundays · Tournament results</div>
+    <h2 class="section-title sun-title" id="sunTitle"></h2>
+    <p class="dpl-dates sun-meta" id="sunMeta"></p>
     <div class="sun-latest" id="sunLatest"></div>
     <p class="sun-hint">Tap a photo for the runners-up and the points table</p>
     <div class="sun-list" id="sunList"></div>
@@ -746,8 +746,9 @@ video::-webkit-media-controls-fullscreen-button {
   var short = function (d) { return new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
   var src = function (e, k) { return "/img/sundays/" + e.img + "-" + k + ".jpg"; };
   var latest = SUNDAYS[0];
-  document.getElementById("sunTitle").textContent = long(latest.date);
-  document.getElementById("sunSub").textContent = latest.events.map(function (e) { return e.name; }).join(" · ");
+  var n = latest.events.length;
+  document.getElementById("sunTitle").innerHTML = n > 1 ? (n === 2 ? "Two" : "Three") + " courts.<br>" + (n === 2 ? "Two" : "Three") + " champions." : "One court.<br>One champion.";
+  document.getElementById("sunMeta").innerHTML = "<span><b>" + short(latest.date) + "</b> · Latest</span>" + latest.events.map(function (e) { return "<span>" + esc(e.name) + "</span>"; }).join("");
   document.getElementById("sunLatest").innerHTML = latest.events.map(function (e) {
     return '<button type="button" class="sun-card" data-s="0"><img src="' + src(e, 1) + '" alt="' + esc(e.name + " winners: " + e.win) + '" loading="lazy" width="1078" height="1350"></button>';
   }).join("");
