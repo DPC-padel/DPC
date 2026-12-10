@@ -355,6 +355,44 @@
   .divider { height: 1px; background: var(--border-soft); margin: 0 40px; }
 
   /* ── DPL: the League, presented in the page's own centred, editorial voice ── */
+  /* DPC Sundays: tournament results (photos from Instagram, img/sundays/) */
+  #sundays { background: var(--bg); text-align: center; padding: 112px 40px 96px; }
+  .sun-inner { max-width: 760px; margin: 0 auto; }
+  .sun-date { font-family: var(--font-display); font-size: clamp(28px, 4vw, 40px); line-height: 1.1; margin: 0 0 8px; }
+  .sun-sub { font-size: 13px; color: rgba(0,0,0,.5); margin: 0 0 32px; letter-spacing: .3px; }
+  .sun-latest { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .sun-card { position: relative; display: block; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; background: #111; aspect-ratio: 1078/1350; box-shadow: 0 10px 30px rgba(0,0,0,.08); transition: transform .25s, box-shadow .25s; }
+  .sun-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,.14); }
+  .sun-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .sun-card span { position: absolute; top: 12px; left: 12px; background: rgba(255,255,255,.92); color: #171513; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; padding: 5px 10px; border-radius: 100px; }
+  .sun-hint { font-size: 12px; color: rgba(0,0,0,.45); margin: 14px 0 44px; }
+  .sun-list { text-align: left; border-top: 1px solid var(--border-soft); }
+  .sun-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; padding: 16px 4px; background: none; border: 0; border-bottom: 1px solid var(--border-soft); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .sun-row:hover { background: rgba(0,0,0,.02); }
+  .sun-row b { font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .sun-row .ev { font-size: 13px; color: rgba(0,0,0,.5); display: block; margin-top: 2px; }
+  .sun-row .w { font-size: 13px; color: rgba(0,0,0,.65); text-align: right; }
+  .sun-row .w i { font-style: normal; color: rgba(0,0,0,.35); margin-left: 6px; }
+  .sun-ig { display: block; width: fit-content; margin: 22px auto 0; font-size: 13px; color: var(--text); text-underline-offset: 4px; }
+  #sunDlg { margin: auto; border: 0; padding: 0; border-radius: 16px; width: min(960px, 94vw); max-height: 92vh; background: var(--bg); box-shadow: 0 30px 80px rgba(0,0,0,.3); }
+  #sunDlg::backdrop { background: rgba(10,10,10,.6); }
+  .sd-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; background: var(--bg); border-bottom: 1px solid var(--border-soft); z-index: 1; }
+  .sd-head h3 { font-family: var(--font-display); font-size: 22px; margin: 0; }
+  .sd-x { border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: rgba(0,0,0,.5); padding: 4px 8px; }
+  .sd-ev { padding: 22px; }
+  .sd-ev + .sd-ev { border-top: 1px solid var(--border-soft); }
+  .sd-ev h4 { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: rgba(0,0,0,.5); margin: 0 0 14px; text-align: left; }
+  .sd-imgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .sd-imgs a { display: block; border-radius: 10px; overflow: hidden; background: #eee; }
+  .sd-imgs img { width: 100%; display: block; aspect-ratio: 1078/1350; object-fit: cover; }
+  .sd-imgs small { display: block; font-size: 11px; color: rgba(0,0,0,.5); margin-top: 6px; text-align: left; }
+  @media (max-width: 680px) {
+    #sundays { padding: 72px 20px; }
+    .sun-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .sun-row .w { text-align: left; }
+    .sd-imgs { grid-template-columns: 1fr 1fr; }
+    .sd-ev { padding: 18px; }
+  }
   #dpl { background: var(--bg); text-align: center; padding: 112px 40px; }
   .dpl-inner { max-width: 720px; margin: 0 auto; }
   .dpl-crest { width: 64px; height: 64px; border-radius: 50%; clip-path: circle(48.5%); margin: 0 auto 24px; display: block; }
@@ -664,6 +702,80 @@ video::-webkit-media-controls-fullscreen-button {
     Scroll
   </div>
 </section>
+
+<!-- DPC SUNDAYS: results from our Instagram posts; add a new Sunday at the top of SUNDAYS below -->
+<section id="sundays" aria-labelledby="sunTitle">
+  <div class="sun-inner">
+    <div class="section-eyebrow">DPC Sundays · Latest results</div>
+    <h2 class="sun-date" id="sunTitle"></h2>
+    <p class="sun-sub" id="sunSub"></p>
+    <div class="sun-latest" id="sunLatest"></div>
+    <p class="sun-hint">Tap a photo for the runners-up and the points table</p>
+    <div class="sun-list" id="sunList"></div>
+    <a class="sun-ig" href="https://instagram.com/delhipadelcollective" target="_blank" rel="noopener">More on Instagram</a>
+  </div>
+  <dialog id="sunDlg" aria-labelledby="sdTitle"><div class="sd-head"><h3 id="sdTitle"></h3><button class="sd-x" type="button" aria-label="Close">×</button></div><div id="sdBody"></div></dialog>
+</section>
+<script>
+(function(){
+  // Newest first. img: files in /img/sundays/<img>-1 (winners), -2 (runners-up), -t (points table).
+  var SUNDAYS = [
+    { date: "2026-10-25", events: [
+      { name: "Break Point #7", win: "Ranbir & Ahaan", ru: "Prabh & Shaurya", img: "2026-10-25-bp" },
+      { name: "First Serve #6", win: "Adhiraj & Krishiv", ru: "Abhinav & Uday", img: "2026-10-25-fs" } ] },
+    { date: "2026-10-11", events: [
+      { name: "Break Point #6", win: "Amaya & Apoorav", ru: "Raymon & Lakshya", img: "2026-10-11-bp" },
+      { name: "First Serve #5", win: "Vansh & Maheep", ru: "Shivam & Tanish", img: "2026-10-11-fs" } ] },
+    { date: "2026-09-20", events: [
+      { name: "Break Point #5", win: "Aman & Akshay", ru: "Yajvin & Ananmaya", img: "2026-09-20-bp" },
+      { name: "First Serve #4", win: "Abhyuday & Anuj", ru: "Harmehar & Naman", img: "2026-09-20-fs" } ] },
+    { date: "2026-08-23", events: [
+      { name: "Break Point #4", win: "Abhav & Ranbir", ru: "Shiv & Vedaant", img: "2026-08-23-bp" },
+      { name: "First Serve #3", win: "Kunal & Anugrah", ru: "Aadarsh & Eshdeep", img: "2026-08-23-fs" } ] },
+    { date: "2026-07-19", events: [
+      { name: "Break Point #3", win: "Shaurya & Harshal", ru: "Sachin & Roshan", img: "2026-07-19-bp" },
+      { name: "First Serve #2", win: "Angad & Ranjit", ru: "Shashank & Eshan", img: "2026-07-19-fs" } ] },
+    { date: "2026-05-31", events: [
+      { name: "First Serve #1", win: "Nirvaan & Adibir", ru: "Swayam & Ananmay", img: "2026-05-31-fs" } ] },
+    { date: "2026-04-19", events: [
+      { name: "Mystery Partner", win: "Parth & Kabir", ru: "Rajat & Siddhant", img: "2026-04-19-mp" },
+      { name: "Advance Invitational", win: "Shrey & Raghu", ru: "Sahil & Shaurya", img: "2026-04-19-ai", noTable: true } ] }
+  ];
+  var esc = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var long = function (d) { return new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
+  var short = function (d) { return new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+  var src = function (e, k) { return "/img/sundays/" + e.img + "-" + k + ".jpg"; };
+  var latest = SUNDAYS[0];
+  document.getElementById("sunTitle").textContent = long(latest.date);
+  document.getElementById("sunSub").textContent = latest.events.map(function (e) { return e.name; }).join(" · ");
+  document.getElementById("sunLatest").innerHTML = latest.events.map(function (e) {
+    return '<button type="button" class="sun-card" data-s="0"><img src="' + src(e, 1) + '" alt="' + esc(e.name + " winners: " + e.win) + '" loading="lazy" width="1078" height="1350"></button>';
+  }).join("");
+  document.getElementById("sunList").innerHTML = SUNDAYS.slice(1).map(function (s, i) {
+    return '<button type="button" class="sun-row" data-s="' + (i + 1) + '"><span><b>' + short(s.date) + '</b><span class="ev">' + esc(s.events.map(function (e) { return e.name; }).join(" · ")) +
+      '</span></span><span class="w">' + esc(s.events.map(function (e) { return e.win; }).join(" · ")) + "<i>→</i></span></button>";
+  }).join("");
+  var dlg = document.getElementById("sunDlg");
+  function open(i) {
+    var s = SUNDAYS[i];
+    document.getElementById("sdTitle").textContent = "DPC Sunday · " + long(s.date);
+    document.getElementById("sdBody").innerHTML = s.events.map(function (e) {
+      var tiles = [[1, "Winners · " + e.win], [2, "Runners-up · " + e.ru]];
+      if (!e.noTable) tiles.push(["t", "Points table"]);
+      return '<div class="sd-ev"><h4>' + esc(e.name) + '</h4><div class="sd-imgs">' + tiles.map(function (t) {
+        return '<div><a href="' + src(e, t[0]) + '" target="_blank" rel="noopener"><img src="' + src(e, t[0]) + '" alt="' + esc(e.name + " — " + t[1]) + '" loading="lazy"></a><small>' + esc(t[1]) + "</small></div>";
+      }).join("") + "</div></div>";
+    }).join("");
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    dlg.scrollTop = 0;
+  }
+  document.querySelectorAll("#sundays [data-s]").forEach(function (b) { b.addEventListener("click", function () { open(+b.dataset.s); }); });
+  dlg.querySelector(".sd-x").addEventListener("click", function () { dlg.close(); });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+})();
+</script>
+
+<div class="divider"></div>
 
 <!-- DELHI PADEL LEAGUE -->
 <section id="dpl" aria-labelledby="dplTitle">
