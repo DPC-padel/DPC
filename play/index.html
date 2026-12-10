@@ -13,48 +13,66 @@
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:#171513;font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
-.wrap{max-width:480px;margin:0 auto;padding:20px 18px 60px}
+.wrap{max-width:520px;margin:0 auto;padding:20px 18px 60px}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
 .brand{font-family:var(--font-display);font-size:1.05rem;color:#171513;text-decoration:none}
 .brand span{color:var(--accent)}
 .back{font-size:.8rem;color:rgba(0,0,0,.5);text-decoration:none}
 h1{font-family:var(--font-display);font-size:1.7rem;font-weight:700;line-height:1.1;margin-bottom:6px}
 .sub{color:rgba(0,0,0,.55);font-size:.88rem;margin-bottom:20px}
-.card{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;padding:18px;margin-bottom:14px}
-.seg{display:flex;background:rgba(0,0,0,.05);border-radius:10px;padding:3px;margin-bottom:18px}
-.seg button{flex:1;border:0;background:none;padding:9px;border-radius:8px;font:inherit;font-size:.85rem;font-weight:600;color:rgba(0,0,0,.5);cursor:pointer}
+.card{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;padding:18px;margin-bottom:14px;min-width:0}
+.seg{display:flex;background:rgba(0,0,0,.05);border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:none;padding:9px 6px;border-radius:8px;font:inherit;font-size:.85rem;font-weight:600;color:rgba(0,0,0,.5);cursor:pointer}
 .seg button.on{background:#fff;color:#171513;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-label{display:block;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(0,0,0,.45);margin:14px 0 6px}
-label:first-child{margin-top:0}
-.inp{width:100%;padding:12px 14px;border:1px solid rgba(0,0,0,.14);border-radius:8px;font:inherit;font-size:16px;background:#fff;color:#171513;outline:none}
+label,.lbl{display:block;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(0,0,0,.45);margin:16px 0 6px}
+.card>label:first-child,.card>.lbl:first-child{margin-top:0}
+.inp{display:block;width:100%;min-width:0;max-width:100%;padding:12px 14px;border:1px solid rgba(0,0,0,.14);border-radius:8px;font:inherit;font-size:16px;background:#fff;color:#171513;outline:none}
+input[type=date].inp{-webkit-appearance:none;appearance:none;min-height:48px;text-align:left}
+input[type=date].inp::-webkit-date-and-time-value{text-align:left}
+select.inp{-webkit-appearance:none;appearance:none;padding-right:30px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23999' fill='none' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center}
 .inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
-.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.two{display:grid;grid-template-columns:1fr;gap:0 10px}
 .sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .sugg button{border:1px solid rgba(0,0,0,.12);background:#fff;border-radius:100px;padding:6px 11px;font:inherit;font-size:.8rem;cursor:pointer}
-.picked{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border:1px solid var(--accent);background:var(--accent-light);border-radius:8px}
+.picked{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 14px;border:1px solid var(--accent);background:var(--accent-light);border-radius:8px}
+.picked.me{border-color:transparent}
 .picked button{border:0;background:none;color:rgba(0,0,0,.45);font:inherit;font-size:.8rem;cursor:pointer}
 .hint{font-size:.78rem;color:rgba(0,0,0,.5);margin-top:6px}
-.sets{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;align-items:center}
-.sets .h{font-size:.7rem;font-weight:700;color:rgba(0,0,0,.45);text-transform:uppercase;letter-spacing:.06em;text-align:center}
-.sets b{font-size:.8rem;color:rgba(0,0,0,.5);font-weight:600}
-.sets .inp{text-align:center;padding:10px 6px}
-.cta{width:100%;margin-top:18px;padding:14px;border:0;border-radius:100px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+.sc{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px;gap:8px;align-items:center;margin-top:8px}
+.sc .h{font-size:.7rem;font-weight:700;color:rgba(0,0,0,.45);text-transform:uppercase;letter-spacing:.04em;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .t{font-size:.82rem;color:rgba(0,0,0,.6);font-weight:600;min-width:0}
+.sc .inp{text-align:center;padding:10px 4px}
+.sc select.inp{text-align:left;padding:10px 28px 10px 10px;font-size:14px}
+.link{border:0;background:none;color:var(--accent);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;margin-top:10px}
+.cta{display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:100px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;text-align:center;text-decoration:none}
 .cta.wa{background:#1f8f4e}.cta.ghost{background:#fff;color:#171513;border:1px solid rgba(0,0,0,.14)}
 .cta:disabled{opacity:.55}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
 .msg{margin-top:12px;font-size:.85rem;padding:10px 12px;border-radius:8px}
 .msg.err{background:#fdecea;color:#a2281c}.msg.ok{background:#e7f5ec;color:#1d6b3c}
-.team{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
-.team+.team{border-top:1px solid rgba(0,0,0,.07)}
-.team .n{font-weight:600}.team .r{font-size:.78rem;color:rgba(0,0,0,.45);font-weight:400}
-.team .w{font-weight:700;font-size:1.1rem}.team.lost{color:rgba(0,0,0,.55)}
-.score{font-size:.85rem;color:rgba(0,0,0,.55);margin-top:4px}
-.chip{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:100px;background:rgba(0,0,0,.06);color:rgba(0,0,0,.6)}
-.chip.confirmed{background:#e7f5ec;color:#1d6b3c}.chip.pending{background:#fff6dc;color:#8a6500}.chip.disputed{background:#fdecea;color:#a2281c}
-.glist a{display:flex;justify-content:space-between;gap:10px;padding:12px 0;color:inherit;text-decoration:none;border-top:1px solid rgba(0,0,0,.07)}
+.rnd{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;padding:11px 0;border-top:1px solid rgba(0,0,0,.07)}
+.rnd:first-child{border-top:0}
+.rnd .tm{font-size:.88rem;color:rgba(0,0,0,.5)}.rnd .tm.won{color:#171513;font-weight:700}
+.rnd .tm:last-child{text-align:right}
+.rnd .s{font-variant-numeric:tabular-nums;font-weight:600;font-size:.9rem;text-align:center;white-space:nowrap}
+.ppl div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(0,0,0,.07);font-size:.9rem}
+.ppl div:first-child{border-top:0}
+.ppl .r{color:rgba(0,0,0,.45);font-size:.78rem}
+.ppl .st{font-size:.82rem;color:rgba(0,0,0,.5);text-align:right;flex:none}
+.ppl .yes{color:#1d6b3c;font-weight:600}.ppl .no{color:#a2281c;font-weight:600}
+.chip{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:100px;background:rgba(0,0,0,.06);color:rgba(0,0,0,.6);white-space:nowrap}
+.chip.confirmed{background:#e7f5ec;color:#1d6b3c}.chip.pending,.chip.you{background:#fff6dc;color:#8a6500}.chip.disputed{background:#fdecea;color:#a2281c}
+.glist a{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;color:inherit;text-decoration:none;border-top:1px solid rgba(0,0,0,.07)}
 .glist a:first-child{border-top:0}
 .glist small{display:block;color:rgba(0,0,0,.5);font-size:.78rem}
-.check{display:flex;gap:8px;align-items:center;font-size:.85rem;margin-top:12px;color:rgba(0,0,0,.65)}
+.check{display:flex;gap:8px;align-items:center;font-size:.85rem;margin-top:4px;color:rgba(0,0,0,.65)}
 .empty{color:rgba(0,0,0,.45);font-size:.88rem}
+@media (min-width:900px){
+  .wrap{max-width:1040px;padding:32px 32px 80px}
+  h1{font-size:2.2rem}
+  .cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+  .two{grid-template-columns:1fr 1fr}
+}
 </style>
 </head>
 <body>
@@ -72,6 +90,7 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const msg = (el, ok, t) => $(el).innerHTML = `<div class="msg ${ok ? "ok" : "err"}">${esc(t)}</div>`;
 const fmtDate = d => new Date(d + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+const first = n => String(n || "").trim().split(/\s+/)[0];
 // Typed phone for people who aren't logged in; remembered for this tab only.
 let PHONE = sessionStorage.getItem("dpcPlayPhone") || null;
 
@@ -79,98 +98,128 @@ async function rpc(fn, args){
   const res = await fetch(`${SB.url}/rest/v1/rpc/${fn}`, { method: "POST",
     headers: { apikey: SB.key, Authorization: `Bearer ${SB.key}`, "Content-Type": "application/json" }, body: JSON.stringify(args) });
   const j = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(/function|relation/.test(j?.message || "") ? "This isn't switched on yet. Please try again later." : (j?.message || "Something went wrong."));
+  if (!res.ok) throw new Error(/function|relation|column/.test(j?.message || "") ? "This isn't switched on yet. Please try again later." : (j?.message || "Something went wrong."));
   return j;
 }
 const sync = () => fetch(`${RATINGS_API}?action=sync`).catch(() => {});
 
-// ── sets: three rows, "Your team" first ──
-const setsHtml = (a = "Your team", b = "Them") => `<div class="sets"><span></span><span class="h">${a}</span><span class="h">${b}</span>
-  ${[1,2,3].map(i => `<b>Set ${i}</b><input class="inp" inputmode="numeric" maxlength="2" data-set="${i}" data-side="0"${i===3?' placeholder="–"':""}/><input class="inp" inputmode="numeric" maxlength="2" data-set="${i}" data-side="1"${i===3?' placeholder="–"':""}/>`).join("")}</div>`;
-function readSets(){
-  const out = [];
-  for (const i of [1,2,3]) {
-    const [a, b] = [0,1].map(s => document.querySelector(`[data-set="${i}"][data-side="${s}"]`).value.trim());
-    if (a === "" && b === "") continue;
-    if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) throw new Error(`Set ${i}: enter both numbers.`);
-    out.push([+a, +b]);
+// ── scores: same partners (one match, up to 3 sets) or rotating partners (one score per game) ──
+const PAIRS = [[[1,2],[3,4]], [[1,3],[2,4]], [[1,4],[2,3]]];
+let RR;
+const newRR = () => ({ mode: "same", pair: 0, sets: [["",""],["",""],["",""]], games: PAIRS.map((_, i) => ({ p: i, x: "", y: "" })) });
+const team = (names, t) => t.map(s => names[s]).join(" + ");
+function renderRounds(el, names){
+  const P = RR.pair, opt = sel => PAIRS.map((p, i) => `<option value="${i}" ${i === sel ? "selected" : ""}>${esc(team(names, p[0]))} v ${esc(team(names, p[1]))}</option>`).join("");
+  const num = (v, attr) => `<input class="inp" inputmode="numeric" maxlength="2" value="${esc(v)}" ${attr}/>`;
+  el.innerHTML = `<span class="lbl">Same partners every game?</span>
+    <div class="seg"><button type="button" data-mode="same">Yes</button><button type="button" data-mode="rotate">No, we rotated</button></div>
+    ${RR.mode === "same" ? `
+      <span class="lbl">Teams</span><select class="inp" data-pair>${opt(P)}</select>
+      <div class="sc"><span></span><span class="h">${esc(team(names, PAIRS[P][0]))}</span><span class="h">${esc(team(names, PAIRS[P][1]))}</span></div>
+      ${RR.sets.map((s, i) => `<div class="sc" style="margin-top:6px"><span class="t">Set ${i + 1}${i === 2 ? ` <span class="hint">if played</span>` : ""}</span>${num(s[0], `data-set="${i}" data-k="0"`)}${num(s[1], `data-set="${i}" data-k="1"`)}</div>`).join("")}`
+    : `<div class="hint">One row per game: who played together, and the score. Each game counts on its own.</div>
+      ${RR.games.map((g, i) => `<div class="sc"><select class="inp" data-g="${i}">${opt(g.p)}</select>${num(g.x, `data-g="${i}" data-k="x"`)}${num(g.y, `data-g="${i}" data-k="y"`)}</div>`).join("")}
+      ${RR.games.length < 12 ? `<button type="button" class="link" data-add>+ Add game</button>` : ""}`}`;
+  el.querySelectorAll("[data-mode]").forEach(b => { b.classList.toggle("on", b.dataset.mode === RR.mode); b.onclick = () => { RR.mode = b.dataset.mode; renderRounds(el, names); }; });
+  const pair = el.querySelector("[data-pair]"); if (pair) pair.onchange = () => { RR.pair = +pair.value; renderRounds(el, names); };
+  el.querySelectorAll("[data-set]").forEach(i => i.oninput = () => RR.sets[+i.dataset.set][+i.dataset.k] = i.value.trim());
+  el.querySelectorAll("select[data-g]").forEach(s => s.onchange = () => RR.games[+s.dataset.g].p = +s.value);
+  el.querySelectorAll("input[data-g]").forEach(i => i.oninput = () => RR.games[+i.dataset.g][i.dataset.k] = i.value.trim());
+  const add = el.querySelector("[data-add]"); if (add) add.onclick = () => { RR.games.push({ p: RR.games.length % 3, x: "", y: "" }); renderRounds(el, names); };
+}
+function readRounds(){
+  const ok = (a, b, what) => { if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) throw new Error(`${what}: enter both numbers.`); return [+a, +b]; };
+  if (RR.mode === "same") {
+    const sets = RR.sets.map((s, i) => s[0] === "" && s[1] === "" ? null : ok(s[0], s[1], `Set ${i + 1}`)).filter(Boolean);
+    if (!sets.length) throw new Error("Add the score.");
+    return [{ a: PAIRS[RR.pair][0], b: PAIRS[RR.pair][1], sets }];
   }
-  if (!out.length) throw new Error("Add the score of at least one set.");
-  return out;
+  const r = RR.games.map((g, i) => g.x === "" && g.y === "" ? null : { a: PAIRS[g.p][0], b: PAIRS[g.p][1], sets: [ok(g.x, g.y, `Game ${i + 1}`)] }).filter(Boolean);
+  if (!r.length) throw new Error("Add at least one game's score.");
+  return r;
 }
 
-// ── home: add a game ──
-const SEATS = [[2, "Your partner"], [3, "Opponent 1"], [4, "Opponent 2"]];
+// ── home: add a game + your games ──
 let MODE = "played", PICK = {};
+const homeNames = () => ({ 1: "You", 2: first(PICK[2]?.name) || "Player 2", 3: first(PICK[3]?.name) || "Player 3", 4: first(PICK[4]?.name) || "Player 4" });
 function home(){
-  if (!KEY) { app.innerHTML = `<h1>Add your game</h1><div class="sub">Log in to add a game you played or plan one with friends.</div><a class="cta" style="display:block;text-align:center;text-decoration:none" href="/login/">Log in</a>`; return; }
-  PICK = {};
+  if (!KEY) { app.innerHTML = `<h1>Add your game</h1><div class="sub">Log in to add a game you played or plan one with friends.</div><div class="card" style="max-width:520px"><a class="cta" style="margin-top:0" href="/login/">Log in</a></div>`; return; }
+  PICK = {}; RR = newRR();
   app.innerHTML = `
     <h1>Add your game</h1>
-    <div class="sub">It counts on everyone's rating once the other team confirms, or after 24 hours.</div>
-    <div class="seg"><button data-m="played">Played already</button><button data-m="plan">Plan a game</button></div>
-    <div class="card">
-      <div class="row"><div><label>Date</label><input class="inp" type="date" id="fDate" value="${today()}"/></div>
-        <div class="planOnly"><label>Time</label><input class="inp" id="fTime" placeholder="7 PM"/></div></div>
-      <div class="planOnly"><label>Where</label><input class="inp" id="fPlace" placeholder="Court / club"/></div>
-      ${SEATS.map(([s, l]) => `<label>${l}</label><div id="seat${s}"></div>`).join("")}
-      <div class="hint planOnly">Leave spots empty and friends can join from the link.</div>
-      <div class="playedOnly"><label>Score</label>${setsHtml()}</div>
-      <div id="fMsg"></div>
-      <button class="cta" id="fGo"></button>
-    </div>
-    <div class="card"><label>Your games</label><div id="mine" class="glist"><div class="empty">Loading…</div></div></div>`;
-  SEATS.forEach(([s]) => seatField(s));
+    <div class="sub">It counts on everyone's rating once another player confirms, or after 24 hours.</div>
+    <div class="cols">
+      <div class="card">
+        <div class="seg" id="modeSeg"><button data-m="played">Played already</button><button data-m="plan">Plan a game</button></div>
+        <label>Date</label><input class="inp" type="date" id="fDate" value="${today()}"/>
+        <div class="two planOnly"><div><label>Time</label><input class="inp" id="fTime" placeholder="7 PM"/></div>
+          <div><label>Where</label><input class="inp" id="fPlace" placeholder="Court / club"/></div></div>
+        <label>Players</label>
+        <div class="picked me"><span>You</span></div>
+        ${[2,3,4].map(s => `<div id="seat${s}" style="margin-top:8px"></div>`).join("")}
+        <div class="hint planOnly">Leave spots empty and friends can join from the link.</div>
+        <div class="playedOnly" id="fRounds"></div>
+        <div id="fMsg"></div>
+        <button class="cta" id="fGo"></button>
+      </div>
+      <div class="card"><span class="lbl">Your games</span><div id="mine" class="glist"><div class="empty">Loading…</div></div></div>
+    </div>`;
+  [2,3,4].forEach(seatField);
   const setMode = m => { MODE = m;
-    document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+    document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
     document.querySelectorAll(".planOnly").forEach(e => e.style.display = m === "plan" ? "" : "none");
     document.querySelectorAll(".playedOnly").forEach(e => e.style.display = m === "played" ? "" : "none");
-    $("fGo").textContent = m === "plan" ? "Create game and invite" : "Add game and send to confirm"; };
-  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+    $("fGo").textContent = m === "plan" ? "Create game and invite" : "Save and send to confirm"; };
+  document.querySelectorAll("#modeSeg button").forEach(b => b.onclick = () => setMode(b.dataset.m));
   setMode(MODE);
+  renderRounds($("fRounds"), homeNames());
   $("fGo").onclick = create;
   rpc("pg_mine", { k: KEY }).then(renderMine).catch(e => $("mine").innerHTML = `<div class="empty">${esc(e.message)}</div>`);
 }
-// A seat: search registered players by name; if nobody fits, it's a new player → name + phone.
+// A player: search DPC players by name; anyone else is new → name, phone optional.
 function seatField(s){
-  const box = $("seat" + s), p = PICK[s];
-  if (p && p.registered) {
+  const box = $("seat" + s), p = PICK[s], names = () => renderRounds($("fRounds"), homeNames());
+  if (p && p.member) {
     box.innerHTML = `<div class="picked"><span>${esc(p.name)}${p.rating ? ` <span class="hint">· ${(+p.rating).toFixed(2)}</span>` : ""}</span><button type="button">Change</button></div>`;
-    box.querySelector("button").onclick = () => { delete PICK[s]; seatField(s); box.querySelector("input").focus(); };
+    box.querySelector("button").onclick = () => { delete PICK[s]; seatField(s); names(); box.querySelector("input").focus(); };
     return;
   }
-  box.innerHTML = `<input class="inp" placeholder="Search name" autocomplete="off" value="${esc(p?.name || "")}"/><div class="sugg"></div>
-    <div class="newp" style="display:${p?.name ? "" : "none"}"><input class="inp" style="margin-top:8px" inputmode="numeric" placeholder="Their phone (new to DPC)" value="${esc(p?.phone || "")}"/></div>`;
+  box.innerHTML = `<input class="inp" placeholder="Player ${s} — search name" autocomplete="off" value="${esc(p?.name || "")}"/><div class="sugg"></div>
+    <div class="newp" style="display:${p?.name ? "" : "none"}"><input class="inp" style="margin-top:6px" inputmode="numeric" placeholder="Phone (optional — lets them confirm)" value="${esc(p?.phone || "")}"/>
+    <div class="hint">Not in the list? They're added as a new player.</div></div>`;
   const [name, phone] = box.querySelectorAll("input"), sugg = box.querySelector(".sugg"), newp = box.querySelector(".newp");
   let t;
-  name.oninput = () => { PICK[s] = { name: name.value.trim(), phone: phone.value }; newp.style.display = name.value.trim() ? "" : "none";
+  name.oninput = () => { PICK[s] = { name: name.value.trim(), phone: phone.value }; newp.style.display = name.value.trim() ? "" : "none"; names();
     clearTimeout(t); t = setTimeout(async () => {
       const q = name.value.trim(); if (q.length < 2) return sugg.innerHTML = "";
       const r = await rpc("pg_search", { k: KEY, q }).catch(() => []);
       if (name.value.trim() !== q) return;
-      sugg.innerHTML = r.map((x, i) => `<button type="button" data-i="${i}">${esc(x.name)}</button>`).join("");
-      sugg.querySelectorAll("button").forEach(b => b.onclick = () => { const x = r[b.dataset.i]; PICK[s] = { name: x.name, rating: x.rating, registered: true }; seatField(s); });
+      sugg.innerHTML = r.map((x, i) => `<button type="button" data-i="${i}">${esc(x.name)}${x.rating ? ` · ${(+x.rating).toFixed(2)}` : ""}</button>`).join("");
+      sugg.querySelectorAll("button").forEach(b => b.onclick = () => { const x = r[b.dataset.i]; PICK[s] = { name: x.name, rating: x.rating, member: true }; seatField(s); names(); });
     }, 250); };
   phone.oninput = () => { if (PICK[s]) PICK[s].phone = phone.value; };
 }
 async function create(){
-  const btn = $("fGo");
+  const btn = $("fGo"), label = btn.textContent;
   try {
-    const seats = SEATS.map(([s]) => PICK[s] && PICK[s].name ? { seat: s, name: PICK[s].name, phone: PICK[s].registered ? null : (PICK[s].phone || "").replace(/\D/g, "") } : null).filter(Boolean);
-    seats.forEach(x => { if (x.phone !== null && x.phone.length < 10) throw new Error(`Add a 10-digit phone for ${x.name}, or pick them from the search.`); });
+    const seats = [2,3,4].filter(s => PICK[s]?.name).map(s => ({ seat: s, name: PICK[s].name, member: !!PICK[s].member, phone: PICK[s].member ? null : (PICK[s].phone || "").replace(/\D/g, "") || null }));
+    seats.forEach(x => { if (x.phone && x.phone.length < 10) throw new Error(`Check ${x.name}'s phone number, or leave it empty.`); });
     const g = { date: $("fDate").value, seats };
-    if (MODE === "played") { if (seats.length < 3) throw new Error("Add your partner and both opponents."); g.sets = readSets(); }
+    if (MODE === "played") { if (seats.length < 3) throw new Error("Add all 4 players."); g.rounds = readRounds(); }
     else { g.time = $("fTime").value.trim(); g.place = $("fPlace").value.trim(); }
     btn.disabled = true; btn.textContent = "Saving…";
     const code = await rpc("pg_create", { k: KEY, g });
     location.href = `?g=${code}&new=1`;
-  } catch (e) { msg("fMsg", false, e.message); btn.disabled = false; btn.textContent = MODE === "plan" ? "Create game and invite" : "Add game and send to confirm"; }
+  } catch (e) { msg("fMsg", false, e.message); btn.disabled = false; btn.textContent = label; }
 }
-const teamNames = (g, a) => g.seats.filter(s => (s.seat <= 2) === a).map(s => s.name.split(" ")[0]).join(" & ") || "—";
+// who still has to answer, and how many confirmed
+const waitingOnYou = g => !!g.you && g.you !== g.scored_by_seat && ["pending","confirmed","disputed"].includes(g.status) && !g.seats.find(s => s.seat === g.you)?.answer;
+const yesCount = g => { const others = g.seats.filter(s => s.seat !== g.scored_by_seat && s.has_phone); return `${others.filter(s => s.answer === "yes").length} of ${others.length} confirmed`; };
 const STATUS = { open: "Planned", pending: "Waiting", confirmed: "Counted", disputed: "Disputed" };
 function renderMine(list){
-  $("mine").innerHTML = list.length ? list.map(g => `<a href="?g=${g.code}"><span>${esc(teamNames(g, true))} <span class="hint">vs</span> ${esc(teamNames(g, false))}<small>${fmtDate(g.date)}${g.sets ? " · " + g.sets.map(x => x.join("-")).join(" ") : ""}</small></span><span><span class="chip ${g.status}">${(g.status === "pending" && g.you && (g.you <= 2) !== (g.scored_by_seat <= 2)) ? "Confirm" : STATUS[g.status]}</span></span></a>`).join("")
-    : `<div class="empty">No games yet.</div>`;
+  $("mine").innerHTML = list.length ? list.map(g => `<a href="?g=${g.code}"><span>${esc(g.seats.map(s => first(s.name)).join(", "))}<small>${fmtDate(g.date)}${g.rounds ? ` · ${g.rounds.length} game${g.rounds.length > 1 ? "s" : ""} · ${yesCount(g)}` : ""}</small></span>
+      <span class="chip ${waitingOnYou(g) ? "you" : g.status}">${waitingOnYou(g) ? "Confirm" : STATUS[g.status]}</span></a>`).join("")
+    : `<div class="empty">No games yet. Games you're added to show here too.</div>`;
 }
 
 // ── one game, from a link ──
@@ -179,73 +228,83 @@ async function game(code){
   try { g = await rpc("pg_view", { c: code, k: KEY, ph: PHONE }); }
   catch (e) { app.innerHTML = `<h1>Game</h1><div class="sub">${esc(e.message)}</div>`; return; }
   const fresh = new URLSearchParams(location.search).has("new");
-  const seat = n => g.seats.find(s => s.seat === n);
-  const t = (g.sets || []).reduce((a, [x, y]) => [a[0] + (x > y), a[1] + (y > x), a[2] + x, a[3] + y], [0,0,0,0]);
-  const aWon = g.sets ? (t[0] > t[1] || (t[0] === t[1] && t[2] > t[3])) : null;
-  const teamRow = a => { const names = [a ? 1 : 3, a ? 2 : 4].map(n => seat(n));
-    return `<div class="team ${g.sets && aWon !== a ? "lost" : ""}"><span class="n">${names.map(s => s ? `${esc(s.name)}${s.rating ? ` <span class="r">${(+s.rating).toFixed(2)}</span>` : ""}` : `<span class="r">Open spot</span>`).join("<br>")}</span>${g.sets ? `<span class="w">${a ? t[0] : t[1]}</span>` : ""}</div>`; };
-  const others = g.you ? g.seats.filter(s => (s.seat <= 2) !== (g.you <= 2)) : [];
-  const canAnswer = g.status === "pending" && (!g.you || (g.you <= 2) !== (g.scored_by_seat <= 2));
-  const full = g.seats.length === 4, empty = [2,3,4].filter(n => !seat(n));
+  const seat = n => g.seats.find(s => s.seat === n), full = g.seats.length === 4, empty = [2,3,4].filter(n => !seat(n));
+  const names = { 1: first(seat(1)?.name), 2: first(seat(2)?.name) || "Open", 3: first(seat(3)?.name) || "Open", 4: first(seat(4)?.name) || "Open" };
   const deadline = g.scored_at ? new Date(new Date(g.scored_at).getTime() + 864e5).toLocaleString("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
-  const needPhone = !KEY && !g.you;
-  const phoneField = needPhone ? `<label>Your phone number</label><input class="inp" id="gPhone" inputmode="numeric" placeholder="10 digits — to check you're in this game"/>` : "";
 
+  const rounds = (g.rounds || []).map(r => { const t = r.sets.reduce((a, [x, y]) => [a[0] + (x > y), a[1] + (y > x), a[2] + x, a[3] + y], [0,0,0,0]);
+    const aWon = t[0] > t[1] || (t[0] === t[1] && t[2] > t[3]);
+    return `<div class="rnd"><span class="tm ${aWon ? "won" : ""}">${esc(team(names, r.a))}</span><span class="s">${r.sets.map(x => x.join("-")).join("  ")}</span><span class="tm ${aWon ? "" : "won"}">${esc(team(names, r.b))}</span></div>`; }).join("");
+
+  const said = s => s.seat === g.scored_by_seat ? `<span class="st">added the score</span>`
+    : s.answer === "yes" ? `<span class="st yes">✓ confirmed</span>` : s.answer === "no" ? `<span class="st no">✗ says it's wrong</span>`
+    : g.status === "open" ? `<span class="st">${s.seat === 1 ? "made the game" : "joined"}</span>`
+    : !s.has_phone ? `<span class="st">no number — can't confirm</span>` : `<span class="st">not yet</span>`;
+  const people = `<div class="ppl">${[1,2,3,4].map(n => seat(n) ? `<div><span>${esc(seat(n).name)}${seat(n).rating ? ` <span class="r">${(+seat(n).rating).toFixed(2)}</span>` : ""}${g.you === n ? ` <span class="r">(you)</span>` : ""}</span>${said(seat(n))}</div>`
+    : `<div><span class="r">Open spot</span><span></span></div>`).join("")}</div>`;
+  const status = { open: full ? "Planned · add the score after you play." : `Planned · ${empty.length} open spot${empty.length > 1 ? "s" : ""}.`,
+    pending: `Counts as soon as one player confirms, or by ${deadline} if nobody answers.`,
+    confirmed: g.auto ? "Counted after 24 hours — nobody answered." : `Counted · confirmed by ${esc(g.confirmed_by || "DPC")}.`,
+    disputed: `Someone says it's wrong${g.note ? `: “${esc(g.note)}”` : ""}. DPC will check it.` }[g.status];
+
+  // what you can do here
+  const phoneField = !KEY && !g.you ? `<label>Your phone number</label><input class="inp" id="gPhone" inputmode="numeric" placeholder="10 digits — to check you played"/>` : "";
+  const canAnswer = g.status !== "open" && (g.you ? waitingOnYou(g) : !KEY);
   let act = "";
-  if (g.status === "open" && empty.length && !g.you) act = `<div class="card"><label>Join this game</label>
+  if (g.status === "open" && empty.length && !g.you) act = `<div class="card"><span class="lbl">Join this game</span>
       ${KEY ? "" : `<input class="inp" id="jName" placeholder="Your name"/><input class="inp" style="margin-top:8px" id="jPhone" inputmode="numeric" placeholder="Your phone"/>`}
-      <div class="row" style="margin-top:10px">${!seat(2) ? `<button class="cta ghost" style="margin-top:0" data-join="2">Partner ${esc(seat(1).name.split(" ")[0])}</button>` : ""}${!seat(3) || !seat(4) ? `<button class="cta ghost" style="margin-top:0" data-join="34">Other team</button>` : ""}</div>
+      <button class="cta" id="gJoin">Join</button><div id="gMsg"></div></div>`;
+  else if (g.status === "open" && full && (g.you || !KEY)) act = `<div class="card"><span class="lbl">Played? Add the score</span>${phoneField}<div id="gRounds"></div>
+      <div id="gMsg"></div><button class="cta" id="gScore">Save and send to confirm</button></div>`;
+  else if (canAnswer) act = `<div class="card"><span class="lbl">Is this score right?</span>${phoneField}
+      <div class="row"><button class="cta" id="gYes">Confirm</button><button class="cta ghost" id="gNo">That's wrong</button></div>
+      <div id="noBox" style="display:none"><label>What's wrong?</label><input class="inp" id="gNote" placeholder="e.g. game 2 was 6-3 to us"/><button class="cta ghost" id="gNoSend">Send</button></div>
       <div id="gMsg"></div></div>`;
-  else if (g.status === "open" && full && (g.you || !KEY)) act = `<div class="card"><label>Played? Add the score</label>${phoneField}<div style="margin-top:12px">${g.you ? setsHtml() : setsHtml(teamNames(g, true), teamNames(g, false))}</div>
-      <div id="gMsg"></div><button class="cta" id="gScore">Add score</button></div>`;
-  else if (canAnswer) act = `<div class="card"><label>Is this score right?</label>${phoneField}
-      <div class="row"><button class="cta" id="gYes">Confirm</button><button class="cta ghost" id="gNo">Dispute</button></div>
-      <div id="noBox" style="display:none"><label>What's wrong?</label><input class="inp" id="gNote" placeholder="e.g. it was 6-3 6-4 to us"/><button class="cta ghost" id="gNoSend">Send dispute</button></div>
-      <div class="hint" style="margin-top:10px">No answer by ${deadline} → it counts as entered.</div><div id="gMsg"></div></div>`;
-
-  const status = { open: full ? "Planned · add the score after you play" : `Planned · ${empty.length} open spot${empty.length > 1 ? "s" : ""}`,
-    pending: g.you && !canAnswer ? `Waiting for ${others.map(s => s.name.split(" ")[0]).join(" or ")} to confirm · counts by ${deadline}` : "Waiting for the other team to confirm",
-    confirmed: g.auto ? "Counted (no answer in 24 hours)" : "Confirmed · counts on everyone's rating",
-    disputed: `Disputed${g.note ? `: “${esc(g.note)}”` : ""} · DPC will check it` }[g.status];
 
   const link = `${SITE}/play/?g=${g.code}`;
-  const share = (g.status === "open" || (g.status === "pending" && g.you && !canAnswer)) ? `<div class="card">
-      <label>${g.status === "open" ? "Invite friends" : "Send to the other team"}</label>
+  const share = (g.status === "open" || (g.status === "pending" && g.you)) ? `<div class="card">
+      <span class="lbl">${g.status === "open" ? "Invite friends" : "Ask the others to confirm"}</span>
       <label class="check" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:.85rem"><input type="checkbox" id="gInv" checked/> Add a DPC invite for friends not on DPC yet</label>
-      <button class="cta wa" id="gWa">Send on WhatsApp</button><button class="cta ghost" id="gCopy">Copy link</button></div>` : "";
+      <button class="cta wa" id="gWa">Send on WhatsApp</button><button class="cta ghost" style="margin-top:10px" id="gCopy">Copy link</button></div>` : "";
 
   app.innerHTML = `
-    ${fresh ? `<div class="msg ok" style="margin:0 0 14px">${g.status === "open" ? "Game created. Send the link so friends can join." : "Saved. Send it to the other team to confirm."}</div>` : ""}
+    ${fresh ? `<div class="msg ok" style="margin:0 0 14px">${g.status === "open" ? "Game created. Send the link so friends can join." : "Saved. Send it to the others to confirm."}</div>` : ""}
     <h1>${g.place ? esc(g.place) : "Padel game"}</h1>
     <div class="sub">${fmtDate(g.date)}${g.time ? " · " + esc(g.time) : ""} · added by ${esc(g.added_by || "a player")}</div>
-    <div class="card"><span class="chip ${g.status}">${STATUS[g.status]}</span>
-      <div style="margin-top:10px">${teamRow(true)}${teamRow(false)}</div>
-      ${g.sets ? `<div class="score">${g.sets.map(x => x.join("-")).join(" · ")}</div>` : ""}
-      <div class="hint" style="margin-top:10px">${status}</div></div>
-    ${act}${share}
-    ${g.seats.some(s => !s.member) ? `<div class="card" style="background:var(--accent-light);border-color:transparent"><b>Not on DPC yet?</b><div class="hint">Join to track your rating and games. Optional — the game counts either way.</div><a class="cta ghost" style="display:block;text-align:center;text-decoration:none" href="/login/">Join DPC</a></div>` : ""}
-    ${KEY ? `<a class="back" href="./">← Your games</a>` : ""}`;
+    <div class="cols">
+      <div>
+        <div class="card"><span class="chip ${g.status}">${STATUS[g.status]}</span>
+          ${rounds ? `<div style="margin-top:8px">${rounds}</div>` : ""}
+          <div class="hint" style="margin-top:10px">${status}</div></div>
+        <div class="card"><span class="lbl">Players${g.rounds ? ` · ${yesCount(g)}` : ""}</span>${people}</div>
+      </div>
+      <div>
+        ${act}${share}
+        ${g.seats.some(s => !s.member) ? `<div class="card" style="background:var(--accent-light);border-color:transparent"><b>Not on DPC yet?</b><div class="hint">Join to track your rating and games. Optional — the game counts either way.</div><a class="cta ghost" href="/login/">Join DPC</a></div>` : ""}
+        ${KEY ? `<a class="back" href="./">← Your games</a>` : ""}
+      </div>
+    </div>`;
 
-  const typed = () => { if (!$("gPhone")) return null; const p = ($("gPhone")?.value || "").replace(/\D/g, ""); if (p.length < 10) throw new Error("Enter your 10-digit number."); return p; };
+  if ($("gRounds")) { RR = newRR(); renderRounds($("gRounds"), names); }
+  const typed = () => { if (!$("gPhone")) return null; const p = $("gPhone").value.replace(/\D/g, ""); if (p.length < 10) throw new Error("Enter your 10-digit number."); return p; };
+  const remember = p => { if (p) { PHONE = p; sessionStorage.setItem("dpcPlayPhone", p); } };
   const run = async (btn, fn) => { const label = btn.textContent; btn.disabled = true; btn.textContent = "…";
-    try { const ph = typed(); if (ph) { PHONE = ph; sessionStorage.setItem("dpcPlayPhone", ph); } await fn(ph || PHONE); game(code); }
+    try { const ph = typed(); remember(ph); await fn(ph || PHONE); game(code); }
     catch (e) { msg("gMsg", false, e.message); btn.disabled = false; btn.textContent = label; } };
-  document.querySelectorAll("[data-join]").forEach(b => b.onclick = () => run(b, async () => {
-    const ph = KEY ? null : ($("jPhone").value || "").replace(/\D/g, "");
+  if ($("gJoin")) $("gJoin").onclick = () => run($("gJoin"), async () => {
+    const ph = KEY ? null : $("jPhone").value.replace(/\D/g, "");
     if (!KEY && ph.length < 10) throw new Error("Enter your 10-digit number.");
-    const seatNo = b.dataset.join === "2" ? 2 : (seat(3) ? 4 : 3);
-    await rpc("pg_join", { c: code, seat_no: seatNo, nm: KEY ? null : $("jName").value, ph, k: KEY });
-    if (ph) { PHONE = ph; sessionStorage.setItem("dpcPlayPhone", ph); }
-  }));
-  if ($("gScore")) $("gScore").onclick = () => run($("gScore"), async ph => { const sets = readSets().map(x => g.you > 2 ? [x[1], x[0]] : x);   // always sent with seats 1-2 first
-    await rpc("pg_score", { c: code, sets, k: KEY, ph }); });
+    await rpc("pg_join", { c: code, seat_no: empty[0], nm: KEY ? null : $("jName").value, ph, k: KEY }); remember(ph);
+  });
+  if ($("gScore")) $("gScore").onclick = () => run($("gScore"), async ph => { await rpc("pg_score", { c: code, rounds: readRounds(), k: KEY, ph }); });
   if ($("gYes")) $("gYes").onclick = () => run($("gYes"), async ph => { await rpc("pg_answer", { c: code, ok: true, k: KEY, ph }); sync(); });
   if ($("gNo")) $("gNo").onclick = () => { $("noBox").style.display = ""; $("gNote").focus(); };
   if ($("gNoSend")) $("gNoSend").onclick = () => run($("gNoSend"), async ph => { await rpc("pg_answer", { c: code, ok: false, note: $("gNote").value, k: KEY, ph }); });
   if ($("gWa")) $("gWa").onclick = () => {
+    const games = (g.rounds || []).map(r => `${team(names, r.a)} ${r.sets.map(x => x.join("-")).join(" ")} ${team(names, r.b)}`).join("\n");
     const text = (g.status === "open"
       ? `Padel ${fmtDate(g.date)}${g.time ? ", " + g.time : ""}${g.place ? " at " + g.place : ""}. Join the game: ${link}`
-      : `We played padel on ${fmtDate(g.date)}: ${teamNames(g, true)} ${g.sets.map(x => x.join("-")).join(" ")} ${teamNames(g, false)}. Please confirm the score: ${link}`)
+      : `Our padel on ${fmtDate(g.date)}:\n${games}\n\nPlease confirm the score: ${link}`)
       + ($("gInv").checked ? `\n\nNot on DPC yet? Track your rating and games: ${SITE}/login/` : "");
     window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
   };

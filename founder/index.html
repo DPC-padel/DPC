@@ -1419,13 +1419,16 @@ async function loadRecent(){
 async function loadPlayerGames(){
   try {
     const list = await sbRpc("admin_player_games", {});
-    const flag = g => g.status === "disputed" || (g.auto && !g.checked);
-    const team = (g, a) => g.seats.filter(x => (x.seat <= 2) === a).map(x => esc(x.name)).join(" & ");
-    const tag = { open: "planned", pending: "waiting for the other team", confirmed: "confirmed", disputed: "DISPUTED" };
+    const flag = g => !g.checked && (g.status === "disputed" || g.auto || g.seats.some(x => x.answer === "no"));
+    const nm = (g, n) => esc(((g.seats.find(x => x.seat === n) || {}).name || "?").split(" ")[0]);
+    const games = g => (g.rounds || []).map(r => `${nm(g, r.a[0])}+${nm(g, r.a[1])} ${r.sets.map(x => x.join("-")).join(" ")} ${nm(g, r.b[0])}+${nm(g, r.b[1])}`).join(" · ");
+    const said = g => g.seats.map(x => `${esc(x.name)}${x.name === g.scored_by ? " (added)" : x.answer === "yes" ? " ✓" : x.answer === "no" ? " ✗" : !x.phone ? " (no number)" : " (not yet)"}`).join(", ");
+    const tag = { open: "planned", pending: "waiting for a confirm", confirmed: "confirmed", disputed: "DISPUTED" };
     list.sort((a, b) => flag(b) - flag(a));
     $("rPlayer").innerHTML = list.length ? list.map(g => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
-        <div>${flag(g) ? `<b style="color:#a07800">● </b>` : ""}<b>${team(g, true)}</b> vs <b>${team(g, false)}</b> <span class="rnote">${(g.sets || []).map(x => x.join("-")).join(" ")}</span><br>
-        <span class="rnote">${esc(g.date)} · added by ${esc(g.added_by || "")} · ${g.auto ? "counted after 24h, nobody answered" : tag[g.status]}${g.note ? ` · “${esc(g.note)}”` : ""}${g.match_ids ? " · " + g.match_ids.join(", ") : ""} · <a href="/play/?g=${g.code}" target="_blank">open</a></span></div>
+        <div>${flag(g) ? `<b style="color:#a07800">● </b>` : ""}<b>${games(g) || "Planned · no score yet"}</b><br>
+        <span class="rnote">${esc(g.date)} · ${g.auto ? "counted after 24h, nobody answered" : g.status === "confirmed" ? `confirmed by ${esc(g.confirmed_by || "you")}` : tag[g.status]}${g.note ? ` · “${esc(g.note)}”` : ""} · <a href="/play/?g=${g.code}" target="_blank">open</a></span><br>
+        <span class="rnote">${said(g)}${g.match_ids ? " · " + g.match_ids.join(", ") : ""}</span></div>
         <div style="display:flex;gap:6px;flex:none">${g.status === "pending" || g.status === "disputed" ? `<button class="icon-btn" data-pg="${g.id}|confirm">Confirm</button>` : ""}${g.auto && !g.checked ? `<button class="icon-btn" data-pg="${g.id}|checked">Looks fine</button>` : ""}<button class="icon-btn" data-pg="${g.id}|delete">Delete</button></div></div>`).join("")
       : `<div class="empty">No player games in the last 30 days.</div>`;
     $("rPlayer").querySelectorAll("[data-pg]").forEach(b => b.onclick = async () => {
