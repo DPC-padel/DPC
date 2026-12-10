@@ -358,8 +358,7 @@
   /* DPC Sundays: tournament results (photos from Instagram, img/sundays/) */
   #sundays { background: var(--bg); text-align: center; padding: 112px 40px 96px; }
   .sun-inner { max-width: 760px; margin: 0 auto; }
-  .sun-title { margin-bottom: 28px; }
-  .sun-meta { margin-bottom: 40px; }
+  .sun-title { margin-bottom: 40px; }
   .sun-latest { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
   .sun-card { position: relative; display: block; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; background: #111; aspect-ratio: 1078/1350; box-shadow: 0 10px 30px rgba(0,0,0,.08); transition: transform .25s, box-shadow .25s; }
   .sun-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,.14); }
@@ -708,7 +707,6 @@ video::-webkit-media-controls-fullscreen-button {
   <div class="sun-inner">
     <div class="section-eyebrow">DPC Sundays · Tournament results</div>
     <h2 class="section-title sun-title" id="sunTitle"></h2>
-    <p class="dpl-dates sun-meta" id="sunMeta"></p>
     <div class="sun-latest" id="sunLatest"></div>
     <p class="sun-hint">Tap a photo for the runners-up and the points table</p>
     <div class="sun-list" id="sunList"></div>
@@ -748,7 +746,6 @@ video::-webkit-media-controls-fullscreen-button {
   var latest = SUNDAYS[0];
   var n = latest.events.length;
   document.getElementById("sunTitle").innerHTML = n > 1 ? (n === 2 ? "Two" : "Three") + " courts.<br>" + (n === 2 ? "Two" : "Three") + " champions." : "One court.<br>One champion.";
-  document.getElementById("sunMeta").innerHTML = "<span><b>" + short(latest.date) + "</b> · Latest</span>" + latest.events.map(function (e) { return "<span>" + esc(e.name) + "</span>"; }).join("");
   document.getElementById("sunLatest").innerHTML = latest.events.map(function (e) {
     return '<button type="button" class="sun-card" data-s="0"><img src="' + src(e, 1) + '" alt="' + esc(e.name + " winners: " + e.win) + '" loading="lazy" width="1078" height="1350"></button>';
   }).join("");
