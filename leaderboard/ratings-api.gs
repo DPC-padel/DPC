@@ -515,7 +515,19 @@ function sb_(method, path, payload) {
   if (res.getResponseCode() >= 300) throw new Error(method + ' ' + path.split('?')[0] + ' failed: HTTP ' + res.getResponseCode() + ' — ' + res.getContentText());
 }
 
+// Player-added games nobody answered in 24h count now (supabase/player-games.sql); mail a heads-up.
+function playerGamesTick_() {
+  const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/rpc/player_games_tick', { method: 'post', contentType: 'application/json', payload: '{}',
+    muteHttpExceptions: true, headers: { apikey: SB_SERVICE_KEY, Authorization: 'Bearer ' + SB_SERVICE_KEY } });
+  if (res.getResponseCode() >= 300) return;   // not set up yet
+  const n = Number(res.getContentText()) || 0;
+  if (n) MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'DPC: ' + n + ' player game' + (n > 1 ? 's' : '') + ' counted without confirmation',
+    'Nobody from the other team answered within 24 hours, so ' + (n > 1 ? 'they count' : 'it counts') + ' now.\n' +
+    'Check or delete: https://www.padelcollectiveindia.com/founder/ → Results → Player-added games.');
+}
+
 function syncAll() {
+  try { playerGamesTick_(); } catch (err) { console.warn('player games tick: ' + err); }
   const py = ratingsInPython_();
   if (py) { writeTabs_(calculate_().tabs); refreshMatchTabs_(); }
   let d = build_();

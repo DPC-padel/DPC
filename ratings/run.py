@@ -63,6 +63,11 @@ def build(state, matches):
                 i = inputs.get((v, key(p["name"])), {})
                 if num(i.get("initial_r")) is None:
                     inputs[(v, key(p["name"]))] = dict(i, initial_r=s)
+    # Still none → the starting rating a player-added game gave them (player_seeds).
+    for sd in state.get("seeds", []):
+        i = inputs.get((sd["venue"], key(sd["name_key"])), {})
+        if num(i.get("initial_r")) is None:
+            inputs[(sd["venue"], key(sd["name_key"]))] = dict(i, initial_r=num(sd["seed"]))
     bonus = {}
     for b in state.get("bonus", []):
         t = bonus.setdefault(key(b["name"]), {})
@@ -120,6 +125,10 @@ def main():
     rid = state.get("request_id")
     try:
         matches = all_matches()
+        try:
+            state["seeds"] = sb("GET", "player_seeds?select=name_key,venue,seed")
+        except Exception:   # player-games.sql not run yet
+            state["seeds"] = []
         tabs, changes = build(state, matches)
         for mid, c in changes.items():
             sb("PATCH", f"matches?id=eq.{mid}", dict(c, updated_at=datetime.datetime.utcnow().isoformat() + "Z"), prefer="return=minimal")

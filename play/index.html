@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../errors.js?v=1"></script>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Add your game · //PadelCollectiveIndia</title>
+<link rel="icon" type="image/svg+xml" href="../logo.svg?v=1">
+<meta name="robots" content="noindex"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="../tokens.css?v=3">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:#171513;font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:480px;margin:0 auto;padding:20px 18px 60px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.brand{font-family:var(--font-display);font-size:1.05rem;color:#171513;text-decoration:none}
+.brand span{color:var(--accent)}
+.back{font-size:.8rem;color:rgba(0,0,0,.5);text-decoration:none}
+h1{font-family:var(--font-display);font-size:1.7rem;font-weight:700;line-height:1.1;margin-bottom:6px}
+.sub{color:rgba(0,0,0,.55);font-size:.88rem;margin-bottom:20px}
+.card{background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;padding:18px;margin-bottom:14px}
+.seg{display:flex;background:rgba(0,0,0,.05);border-radius:10px;padding:3px;margin-bottom:18px}
+.seg button{flex:1;border:0;background:none;padding:9px;border-radius:8px;font:inherit;font-size:.85rem;font-weight:600;color:rgba(0,0,0,.5);cursor:pointer}
+.seg button.on{background:#fff;color:#171513;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+label{display:block;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(0,0,0,.45);margin:14px 0 6px}
+label:first-child{margin-top:0}
+.inp{width:100%;padding:12px 14px;border:1px solid rgba(0,0,0,.14);border-radius:8px;font:inherit;font-size:16px;background:#fff;color:#171513;outline:none}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sugg button{border:1px solid rgba(0,0,0,.12);background:#fff;border-radius:100px;padding:6px 11px;font:inherit;font-size:.8rem;cursor:pointer}
+.picked{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border:1px solid var(--accent);background:var(--accent-light);border-radius:8px}
+.picked button{border:0;background:none;color:rgba(0,0,0,.45);font:inherit;font-size:.8rem;cursor:pointer}
+.hint{font-size:.78rem;color:rgba(0,0,0,.5);margin-top:6px}
+.sets{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;align-items:center}
+.sets .h{font-size:.7rem;font-weight:700;color:rgba(0,0,0,.45);text-transform:uppercase;letter-spacing:.06em;text-align:center}
+.sets b{font-size:.8rem;color:rgba(0,0,0,.5);font-weight:600}
+.sets .inp{text-align:center;padding:10px 6px}
+.cta{width:100%;margin-top:18px;padding:14px;border:0;border-radius:100px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+.cta.wa{background:#1f8f4e}.cta.ghost{background:#fff;color:#171513;border:1px solid rgba(0,0,0,.14)}
+.cta:disabled{opacity:.55}
+.msg{margin-top:12px;font-size:.85rem;padding:10px 12px;border-radius:8px}
+.msg.err{background:#fdecea;color:#a2281c}.msg.ok{background:#e7f5ec;color:#1d6b3c}
+.team{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
+.team+.team{border-top:1px solid rgba(0,0,0,.07)}
+.team .n{font-weight:600}.team .r{font-size:.78rem;color:rgba(0,0,0,.45);font-weight:400}
+.team .w{font-weight:700;font-size:1.1rem}.team.lost{color:rgba(0,0,0,.55)}
+.score{font-size:.85rem;color:rgba(0,0,0,.55);margin-top:4px}
+.chip{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:100px;background:rgba(0,0,0,.06);color:rgba(0,0,0,.6)}
+.chip.confirmed{background:#e7f5ec;color:#1d6b3c}.chip.pending{background:#fff6dc;color:#8a6500}.chip.disputed{background:#fdecea;color:#a2281c}
+.glist a{display:flex;justify-content:space-between;gap:10px;padding:12px 0;color:inherit;text-decoration:none;border-top:1px solid rgba(0,0,0,.07)}
+.glist a:first-child{border-top:0}
+.glist small{display:block;color:rgba(0,0,0,.5);font-size:.78rem}
+.check{display:flex;gap:8px;align-items:center;font-size:.85rem;margin-top:12px;color:rgba(0,0,0,.65)}
+.empty{color:rgba(0,0,0,.45);font-size:.88rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a class="brand" href="/">Delhi<span>//</span>Padel</a><a class="back" href="/Dashboard/">Dashboard →</a></div>
+  <div id="app"><div class="empty">Loading…</div></div>
+</div>
+<script>
+const SB = { url: "https://zruqzybdpniofxbcwuat.supabase.co", key: "sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy" };
+const RATINGS_API = "https://script.google.com/macros/s/AKfycbxxg8sKLWTWvnLcHuBONDC1Q5M8nksdrM6xC2dFBDVfNEi7kJmIstK1wnh_xvF5MqXYvA/exec";
+const SITE = "https://www.padelcollectiveindia.com";
+const KEY = localStorage.getItem("dpcDashKey") || null;
+const $ = id => document.getElementById(id), app = $("app");
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const msg = (el, ok, t) => $(el).innerHTML = `<div class="msg ${ok ? "ok" : "err"}">${esc(t)}</div>`;
+const fmtDate = d => new Date(d + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+// Typed phone for people who aren't logged in; remembered for this tab only.
+let PHONE = sessionStorage.getItem("dpcPlayPhone") || null;
+
+async function rpc(fn, args){
+  const res = await fetch(`${SB.url}/rest/v1/rpc/${fn}`, { method: "POST",
+    headers: { apikey: SB.key, Authorization: `Bearer ${SB.key}`, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  const j = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(/function|relation/.test(j?.message || "") ? "This isn't switched on yet. Please try again later." : (j?.message || "Something went wrong."));
+  return j;
+}
+const sync = () => fetch(`${RATINGS_API}?action=sync`).catch(() => {});
+
+// ── sets: three rows, "Your team" first ──
+const setsHtml = (a = "Your team", b = "Them") => `<div class="sets"><span></span><span class="h">${a}</span><span class="h">${b}</span>
+  ${[1,2,3].map(i => `<b>Set ${i}</b><input class="inp" inputmode="numeric" maxlength="2" data-set="${i}" data-side="0"${i===3?' placeholder="–"':""}/><input class="inp" inputmode="numeric" maxlength="2" data-set="${i}" data-side="1"${i===3?' placeholder="–"':""}/>`).join("")}</div>`;
+function readSets(){
+  const out = [];
+  for (const i of [1,2,3]) {
+    const [a, b] = [0,1].map(s => document.querySelector(`[data-set="${i}"][data-side="${s}"]`).value.trim());
+    if (a === "" && b === "") continue;
+    if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) throw new Error(`Set ${i}: enter both numbers.`);
+    out.push([+a, +b]);
+  }
+  if (!out.length) throw new Error("Add the score of at least one set.");
+  return out;
+}
+
+// ── home: add a game ──
+const SEATS = [[2, "Your partner"], [3, "Opponent 1"], [4, "Opponent 2"]];
+let MODE = "played", PICK = {};
+function home(){
+  if (!KEY) { app.innerHTML = `<h1>Add your game</h1><div class="sub">Log in to add a game you played or plan one with friends.</div><a class="cta" style="display:block;text-align:center;text-decoration:none" href="/login/">Log in</a>`; return; }
+  PICK = {};
+  app.innerHTML = `
+    <h1>Add your game</h1>
+    <div class="sub">It counts on everyone's rating once the other team confirms, or after 24 hours.</div>
+    <div class="seg"><button data-m="played">Played already</button><button data-m="plan">Plan a game</button></div>
+    <div class="card">
+      <div class="row"><div><label>Date</label><input class="inp" type="date" id="fDate" value="${today()}"/></div>
+        <div class="planOnly"><label>Time</label><input class="inp" id="fTime" placeholder="7 PM"/></div></div>
+      <div class="planOnly"><label>Where</label><input class="inp" id="fPlace" placeholder="Court / club"/></div>
+      ${SEATS.map(([s, l]) => `<label>${l}</label><div id="seat${s}"></div>`).join("")}
+      <div class="hint planOnly">Leave spots empty and friends can join from the link.</div>
+      <div class="playedOnly"><label>Score</label>${setsHtml()}</div>
+      <div id="fMsg"></div>
+      <button class="cta" id="fGo"></button>
+    </div>
+    <div class="card"><label>Your games</label><div id="mine" class="glist"><div class="empty">Loading…</div></div></div>`;
+  SEATS.forEach(([s]) => seatField(s));
+  const setMode = m => { MODE = m;
+    document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+    document.querySelectorAll(".planOnly").forEach(e => e.style.display = m === "plan" ? "" : "none");
+    document.querySelectorAll(".playedOnly").forEach(e => e.style.display = m === "played" ? "" : "none");
+    $("fGo").textContent = m === "plan" ? "Create game and invite" : "Add game and send to confirm"; };
+  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+  setMode(MODE);
+  $("fGo").onclick = create;
+  rpc("pg_mine", { k: KEY }).then(renderMine).catch(e => $("mine").innerHTML = `<div class="empty">${esc(e.message)}</div>`);
+}
+// A seat: search registered players by name; if nobody fits, it's a new player → name + phone.
+function seatField(s){
+  const box = $("seat" + s), p = PICK[s];
+  if (p && p.registered) {
+    box.innerHTML = `<div class="picked"><span>${esc(p.name)}${p.rating ? ` <span class="hint">· ${(+p.rating).toFixed(2)}</span>` : ""}</span><button type="button">Change</button></div>`;
+    box.querySelector("button").onclick = () => { delete PICK[s]; seatField(s); box.querySelector("input").focus(); };
+    return;
+  }
+  box.innerHTML = `<input class="inp" placeholder="Search name" autocomplete="off" value="${esc(p?.name || "")}"/><div class="sugg"></div>
+    <div class="newp" style="display:${p?.name ? "" : "none"}"><input class="inp" style="margin-top:8px" inputmode="numeric" placeholder="Their phone (new to DPC)" value="${esc(p?.phone || "")}"/></div>`;
+  const [name, phone] = box.querySelectorAll("input"), sugg = box.querySelector(".sugg"), newp = box.querySelector(".newp");
+  let t;
+  name.oninput = () => { PICK[s] = { name: name.value.trim(), phone: phone.value }; newp.style.display = name.value.trim() ? "" : "none";
+    clearTimeout(t); t = setTimeout(async () => {
+      const q = name.value.trim(); if (q.length < 2) return sugg.innerHTML = "";
+      const r = await rpc("pg_search", { k: KEY, q }).catch(() => []);
+      if (name.value.trim() !== q) return;
+      sugg.innerHTML = r.map((x, i) => `<button type="button" data-i="${i}">${esc(x.name)}</button>`).join("");
+      sugg.querySelectorAll("button").forEach(b => b.onclick = () => { const x = r[b.dataset.i]; PICK[s] = { name: x.name, rating: x.rating, registered: true }; seatField(s); });
+    }, 250); };
+  phone.oninput = () => { if (PICK[s]) PICK[s].phone = phone.value; };
+}
+async function create(){
+  const btn = $("fGo");
+  try {
+    const seats = SEATS.map(([s]) => PICK[s] && PICK[s].name ? { seat: s, name: PICK[s].name, phone: PICK[s].registered ? null : (PICK[s].phone || "").replace(/\D/g, "") } : null).filter(Boolean);
+    seats.forEach(x => { if (x.phone !== null && x.phone.length < 10) throw new Error(`Add a 10-digit phone for ${x.name}, or pick them from the search.`); });
+    const g = { date: $("fDate").value, seats };
+    if (MODE === "played") { if (seats.length < 3) throw new Error("Add your partner and both opponents."); g.sets = readSets(); }
+    else { g.time = $("fTime").value.trim(); g.place = $("fPlace").value.trim(); }
+    btn.disabled = true; btn.textContent = "Saving…";
+    const code = await rpc("pg_create", { k: KEY, g });
+    location.href = `?g=${code}&new=1`;
+  } catch (e) { msg("fMsg", false, e.message); btn.disabled = false; btn.textContent = MODE === "plan" ? "Create game and invite" : "Add game and send to confirm"; }
+}
+const teamNames = (g, a) => g.seats.filter(s => (s.seat <= 2) === a).map(s => s.name.split(" ")[0]).join(" & ") || "—";
+const STATUS = { open: "Planned", pending: "Waiting", confirmed: "Counted", disputed: "Disputed" };
+function renderMine(list){
+  $("mine").innerHTML = list.length ? list.map(g => `<a href="?g=${g.code}"><span>${esc(teamNames(g, true))} <span class="hint">vs</span> ${esc(teamNames(g, false))}<small>${fmtDate(g.date)}${g.sets ? " · " + g.sets.map(x => x.join("-")).join(" ") : ""}</small></span><span><span class="chip ${g.status}">${(g.status === "pending" && g.you && (g.you <= 2) !== (g.scored_by_seat <= 2)) ? "Confirm" : STATUS[g.status]}</span></span></a>`).join("")
+    : `<div class="empty">No games yet.</div>`;
+}
+
+// ── one game, from a link ──
+async function game(code){
+  let g;
+  try { g = await rpc("pg_view", { c: code, k: KEY, ph: PHONE }); }
+  catch (e) { app.innerHTML = `<h1>Game</h1><div class="sub">${esc(e.message)}</div>`; return; }
+  const fresh = new URLSearchParams(location.search).has("new");
+  const seat = n => g.seats.find(s => s.seat === n);
+  const t = (g.sets || []).reduce((a, [x, y]) => [a[0] + (x > y), a[1] + (y > x), a[2] + x, a[3] + y], [0,0,0,0]);
+  const aWon = g.sets ? (t[0] > t[1] || (t[0] === t[1] && t[2] > t[3])) : null;
+  const teamRow = a => { const names = [a ? 1 : 3, a ? 2 : 4].map(n => seat(n));
+    return `<div class="team ${g.sets && aWon !== a ? "lost" : ""}"><span class="n">${names.map(s => s ? `${esc(s.name)}${s.rating ? ` <span class="r">${(+s.rating).toFixed(2)}</span>` : ""}` : `<span class="r">Open spot</span>`).join("<br>")}</span>${g.sets ? `<span class="w">${a ? t[0] : t[1]}</span>` : ""}</div>`; };
+  const others = g.you ? g.seats.filter(s => (s.seat <= 2) !== (g.you <= 2)) : [];
+  const canAnswer = g.status === "pending" && (!g.you || (g.you <= 2) !== (g.scored_by_seat <= 2));
+  const full = g.seats.length === 4, empty = [2,3,4].filter(n => !seat(n));
+  const deadline = g.scored_at ? new Date(new Date(g.scored_at).getTime() + 864e5).toLocaleString("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+  const needPhone = !KEY && !g.you;
+  const phoneField = needPhone ? `<label>Your phone number</label><input class="inp" id="gPhone" inputmode="numeric" placeholder="10 digits — to check you're in this game"/>` : "";
+
+  let act = "";
+  if (g.status === "open" && empty.length && !g.you) act = `<div class="card"><label>Join this game</label>
+      ${KEY ? "" : `<input class="inp" id="jName" placeholder="Your name"/><input class="inp" style="margin-top:8px" id="jPhone" inputmode="numeric" placeholder="Your phone"/>`}
+      <div class="row" style="margin-top:10px">${!seat(2) ? `<button class="cta ghost" style="margin-top:0" data-join="2">Partner ${esc(seat(1).name.split(" ")[0])}</button>` : ""}${!seat(3) || !seat(4) ? `<button class="cta ghost" style="margin-top:0" data-join="34">Other team</button>` : ""}</div>
+      <div id="gMsg"></div></div>`;
+  else if (g.status === "open" && full && (g.you || !KEY)) act = `<div class="card"><label>Played? Add the score</label>${phoneField}<div style="margin-top:12px">${g.you ? setsHtml() : setsHtml(teamNames(g, true), teamNames(g, false))}</div>
+      <div id="gMsg"></div><button class="cta" id="gScore">Add score</button></div>`;
+  else if (canAnswer) act = `<div class="card"><label>Is this score right?</label>${phoneField}
+      <div class="row"><button class="cta" id="gYes">Confirm</button><button class="cta ghost" id="gNo">Dispute</button></div>
+      <div id="noBox" style="display:none"><label>What's wrong?</label><input class="inp" id="gNote" placeholder="e.g. it was 6-3 6-4 to us"/><button class="cta ghost" id="gNoSend">Send dispute</button></div>
+      <div class="hint" style="margin-top:10px">No answer by ${deadline} → it counts as entered.</div><div id="gMsg"></div></div>`;
+
+  const status = { open: full ? "Planned · add the score after you play" : `Planned · ${empty.length} open spot${empty.length > 1 ? "s" : ""}`,
+    pending: g.you && !canAnswer ? `Waiting for ${others.map(s => s.name.split(" ")[0]).join(" or ")} to confirm · counts by ${deadline}` : "Waiting for the other team to confirm",
+    confirmed: g.auto ? "Counted (no answer in 24 hours)" : "Confirmed · counts on everyone's rating",
+    disputed: `Disputed${g.note ? `: “${esc(g.note)}”` : ""} · DPC will check it` }[g.status];
+
+  const link = `${SITE}/play/?g=${g.code}`;
+  const share = (g.status === "open" || (g.status === "pending" && g.you && !canAnswer)) ? `<div class="card">
+      <label>${g.status === "open" ? "Invite friends" : "Send to the other team"}</label>
+      <label class="check" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:.85rem"><input type="checkbox" id="gInv" checked/> Add a DPC invite for friends not on DPC yet</label>
+      <button class="cta wa" id="gWa">Send on WhatsApp</button><button class="cta ghost" id="gCopy">Copy link</button></div>` : "";
+
+  app.innerHTML = `
+    ${fresh ? `<div class="msg ok" style="margin:0 0 14px">${g.status === "open" ? "Game created. Send the link so friends can join." : "Saved. Send it to the other team to confirm."}</div>` : ""}
+    <h1>${g.place ? esc(g.place) : "Padel game"}</h1>
+    <div class="sub">${fmtDate(g.date)}${g.time ? " · " + esc(g.time) : ""} · added by ${esc(g.added_by || "a player")}</div>
+    <div class="card"><span class="chip ${g.status}">${STATUS[g.status]}</span>
+      <div style="margin-top:10px">${teamRow(true)}${teamRow(false)}</div>
+      ${g.sets ? `<div class="score">${g.sets.map(x => x.join("-")).join(" · ")}</div>` : ""}
+      <div class="hint" style="margin-top:10px">${status}</div></div>
+    ${act}${share}
+    ${g.seats.some(s => !s.member) ? `<div class="card" style="background:var(--accent-light);border-color:transparent"><b>Not on DPC yet?</b><div class="hint">Join to track your rating and games. Optional — the game counts either way.</div><a class="cta ghost" style="display:block;text-align:center;text-decoration:none" href="/login/">Join DPC</a></div>` : ""}
+    ${KEY ? `<a class="back" href="./">← Your games</a>` : ""}`;
+
+  const typed = () => { if (!$("gPhone")) return null; const p = ($("gPhone")?.value || "").replace(/\D/g, ""); if (p.length < 10) throw new Error("Enter your 10-digit number."); return p; };
+  const run = async (btn, fn) => { const label = btn.textContent; btn.disabled = true; btn.textContent = "…";
+    try { const ph = typed(); if (ph) { PHONE = ph; sessionStorage.setItem("dpcPlayPhone", ph); } await fn(ph || PHONE); game(code); }
+    catch (e) { msg("gMsg", false, e.message); btn.disabled = false; btn.textContent = label; } };
+  document.querySelectorAll("[data-join]").forEach(b => b.onclick = () => run(b, async () => {
+    const ph = KEY ? null : ($("jPhone").value || "").replace(/\D/g, "");
+    if (!KEY && ph.length < 10) throw new Error("Enter your 10-digit number.");
+    const seatNo = b.dataset.join === "2" ? 2 : (seat(3) ? 4 : 3);
+    await rpc("pg_join", { c: code, seat_no: seatNo, nm: KEY ? null : $("jName").value, ph, k: KEY });
+    if (ph) { PHONE = ph; sessionStorage.setItem("dpcPlayPhone", ph); }
+  }));
+  if ($("gScore")) $("gScore").onclick = () => run($("gScore"), async ph => { const sets = readSets().map(x => g.you > 2 ? [x[1], x[0]] : x);   // always sent with seats 1-2 first
+    await rpc("pg_score", { c: code, sets, k: KEY, ph }); });
+  if ($("gYes")) $("gYes").onclick = () => run($("gYes"), async ph => { await rpc("pg_answer", { c: code, ok: true, k: KEY, ph }); sync(); });
+  if ($("gNo")) $("gNo").onclick = () => { $("noBox").style.display = ""; $("gNote").focus(); };
+  if ($("gNoSend")) $("gNoSend").onclick = () => run($("gNoSend"), async ph => { await rpc("pg_answer", { c: code, ok: false, note: $("gNote").value, k: KEY, ph }); });
+  if ($("gWa")) $("gWa").onclick = () => {
+    const text = (g.status === "open"
+      ? `Padel ${fmtDate(g.date)}${g.time ? ", " + g.time : ""}${g.place ? " at " + g.place : ""}. Join the game: ${link}`
+      : `We played padel on ${fmtDate(g.date)}: ${teamNames(g, true)} ${g.sets.map(x => x.join("-")).join(" ")} ${teamNames(g, false)}. Please confirm the score: ${link}`)
+      + ($("gInv").checked ? `\n\nNot on DPC yet? Track your rating and games: ${SITE}/login/` : "");
+    window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
+  };
+  if ($("gCopy")) $("gCopy").onclick = async () => { await navigator.clipboard.writeText(link).catch(() => {}); $("gCopy").textContent = "Link copied"; };
+}
+
+const code = new URLSearchParams(location.search).get("g");
+code ? game(code) : home();
+</script>
+</body>
+</html>

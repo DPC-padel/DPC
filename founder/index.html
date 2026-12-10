@@ -448,6 +448,11 @@ select.inp{cursor:pointer;}
          <div id="rTable"></div>
        </div>
        <div class="gcard">
+         <h2>Player-added games</h2>
+         <div class="gs">Games players added on /play/. Flagged ones counted with no answer, or were disputed: check, then confirm or delete.</div>
+         <div id="rPlayer"><div class="empty">Loading…</div></div>
+       </div>
+       <div class="gcard">
          <h2>Recent results</h2>
          <div class="gs">Last 30 days, from Supabase.</div>
          <div id="rRecent"><div class="empty">Loading…</div></div>
@@ -1411,8 +1416,28 @@ async function loadRecent(){
     });
   } catch (e) { $("rRecent").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
+async function loadPlayerGames(){
+  try {
+    const list = await sbRpc("admin_player_games", {});
+    const flag = g => g.status === "disputed" || (g.auto && !g.checked);
+    const team = (g, a) => g.seats.filter(x => (x.seat <= 2) === a).map(x => esc(x.name)).join(" & ");
+    const tag = { open: "planned", pending: "waiting for the other team", confirmed: "confirmed", disputed: "DISPUTED" };
+    list.sort((a, b) => flag(b) - flag(a));
+    $("rPlayer").innerHTML = list.length ? list.map(g => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
+        <div>${flag(g) ? `<b style="color:#a07800">● </b>` : ""}<b>${team(g, true)}</b> vs <b>${team(g, false)}</b> <span class="rnote">${(g.sets || []).map(x => x.join("-")).join(" ")}</span><br>
+        <span class="rnote">${esc(g.date)} · added by ${esc(g.added_by || "")} · ${g.auto ? "counted after 24h, nobody answered" : tag[g.status]}${g.note ? ` · “${esc(g.note)}”` : ""}${g.match_ids ? " · " + g.match_ids.join(", ") : ""} · <a href="/play/?g=${g.code}" target="_blank">open</a></span></div>
+        <div style="display:flex;gap:6px;flex:none">${g.status === "pending" || g.status === "disputed" ? `<button class="icon-btn" data-pg="${g.id}|confirm">Confirm</button>` : ""}${g.auto && !g.checked ? `<button class="icon-btn" data-pg="${g.id}|checked">Looks fine</button>` : ""}<button class="icon-btn" data-pg="${g.id}|delete">Delete</button></div></div>`).join("")
+      : `<div class="empty">No player games in the last 30 days.</div>`;
+    $("rPlayer").querySelectorAll("[data-pg]").forEach(b => b.onclick = async () => {
+      const [gid, what] = b.dataset.pg.split("|");
+      if (what === "delete" && !confirm("Delete this game? Its results come off everyone's rating.")) return;
+      try { await sbRpc("admin_player_game", { gid: +gid, what }); loadPlayerGames(); loadRecent();
+        if (what !== "checked") fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {}); } catch (e) { alert(e.message); }
+    });
+  } catch (e) { $("rPlayer").innerHTML = `<div class="empty">${/Run supabase/.test(e.message) ? "Run supabase/player-games.sql in Supabase first." : esc(e.message)}</div>`; }
+}
 let R_LOADED = false;
-function loadResults(){ if (R_LOADED) return; R_LOADED = true; $("rDate").value = new Date().toLocaleDateString("en-CA"); loadRecent(); }
+function loadResults(){ if (R_LOADED) return; R_LOADED = true; $("rDate").value = new Date().toLocaleDateString("en-CA"); loadRecent(); loadPlayerGames(); }
 
 // ── Players: Player_ID and Inputs in the ratings sheet, through the Ratings API ──
 let P_LIST = null, P_SEL = null;
