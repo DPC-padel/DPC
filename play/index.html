@@ -65,6 +65,12 @@ select.inp{-webkit-appearance:none;appearance:none;padding-right:30px;background
 .gh{display:flex;justify-content:space-between;align-items:baseline;font-size:.75rem;color:rgba(0,0,0,.45);margin-bottom:8px}.gh b{font-size:.9rem;color:#171513}
 .link{border:0;background:none;color:var(--accent);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;margin-top:10px}
 .cta{display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:100px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;text-align:center;text-decoration:none}
+.qrd{margin:auto;border:0;border-radius:20px;padding:26px 22px 22px;width:min(360px,92vw);text-align:center;background:#fff}
+.qrd::backdrop{background:rgba(10,10,10,.6)}
+.qrd h2{margin:4px 0 4px;font-size:1.25rem}
+.qrx{position:absolute;top:10px;right:12px;border:0;background:none;font-size:1.6rem;line-height:1;color:rgba(0,0,0,.45);cursor:pointer}
+.qrbox{margin:16px auto 14px;width:min(250px,70vw);aspect-ratio:1}.qrbox svg{width:100%;height:100%;display:block}
+.qrs{font-size:.88rem;line-height:1.6;margin-bottom:6px}
 .cta.wa{background:#1f8f4e}.cta.ghost{background:#fff;color:#171513;border:1px solid rgba(0,0,0,.14)}
 .cta:disabled{opacity:.55}
 .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
@@ -294,7 +300,7 @@ async function game(code){
   const share = (g.status === "open" || (g.status === "pending" && g.you)) ? `<div class="card">
       <span class="lbl">${g.status === "open" ? "Invite friends" : "Ask the others to confirm"}</span>
       <label class="check" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:.85rem"><input type="checkbox" id="gInv" checked/> Add a DPC invite for friends not on DPC yet</label>
-      <button class="cta wa" id="gWa">Send on WhatsApp</button><button class="cta ghost" style="margin-top:10px" id="gCopy">Copy link</button></div>` : "";
+      <button class="cta wa" id="gWa">Send on WhatsApp</button><button class="cta" style="margin-top:10px" id="gQr">Show QR code</button><button class="cta ghost" style="margin-top:10px" id="gCopy">Copy link</button><div class="hint" style="margin-top:8px">Playing together? Let them scan your phone.</div></div>` : "";
 
   app.innerHTML = `
     ${fresh ? `<div class="msg ok" style="margin:0 0 14px">${g.status === "open" ? "Game created. Send the link so friends can join." : "Saved. Send it to the others to confirm."}</div>` : ""}
@@ -337,6 +343,22 @@ async function game(code){
       + ($("gInv").checked ? `\n\nNot on DPC yet? Track your rating and games: ${SITE}/login/` : "");
     window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
   };
+  if ($("gQr")) $("gQr").onclick = async () => { const btn = $("gQr"); btn.disabled = true; try {
+    // qrcode-generator (MIT), loaded only when needed; the QR is drawn on this phone, nothing is sent anywhere.
+    if (!window.qrcode) await new Promise((ok, no) => { const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"; sc.integrity = "sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz"; sc.crossOrigin = "anonymous";
+      sc.onload = ok; sc.onerror = () => no(new Error("Couldn't load the QR code. Check your connection.")); document.head.appendChild(sc); });
+    const q = qrcode(0, "M"); q.addData(link); q.make();
+    const games = (g.rounds || []).map(r => `${esc(team(names, r.a))} <b>${r.sets.map(x => x.join("–")).join(" ")}</b> ${esc(team(names, r.b))}`).join("<br>");
+    const d = document.createElement("dialog"); d.className = "qrd";
+    d.innerHTML = `<button class="qrx" type="button" aria-label="Close">×</button><h2>${g.status === "open" ? "Scan to join" : "Scan to confirm"}</h2>
+      <div class="hint">Point their phone camera here</div><div class="qrbox">${q.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
+      <div class="qrs">${g.status === "open" ? esc(fmtDate(g.date)) : games}</div>
+      <div class="hint">${g.status === "open" ? "Opens this game — they tap Join" : "Opens this game — they tap Confirm"}</div>`;
+    document.body.appendChild(d); d.showModal();
+    const bye = () => { d.close(); d.remove(); };
+    d.querySelector(".qrx").onclick = bye; d.onclick = e => { if (e.target === d) bye(); }; d.oncancel = () => d.remove();
+  } catch (e) { msg("gMsg", false, e.message); } btn.disabled = false; };
   if ($("gCopy")) $("gCopy").onclick = async () => { await navigator.clipboard.writeText(link).catch(() => {}); $("gCopy").textContent = "Link copied"; };
 }
 
