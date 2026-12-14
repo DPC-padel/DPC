@@ -463,7 +463,11 @@ select.inp{cursor:pointer;}
    <div class="view" id="view-players">
      <div class="wrap">
        <div class="top"><div><h1><span class="slash">//</span> Players</h1>
-         <div class="sub">Phone, self rating and starting rating. Saving updates the sheet and recalculates the ratings.</div></div></div>
+         <div class="sub">Phone, self rating and starting rating. Saving is instant; ratings change when you update them.</div></div></div>
+       <div class="gcard" id="pRecalc" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px;max-width:1000px">
+         <div><b>Ratings &amp; rankings</b><div class="rnote" id="pRecalcSaid" style="margin-top:4px;display:block"></div></div>
+         <button type="button" class="cta" id="pRecalcGo" style="margin:0;width:auto;padding:12px 22px">Update ratings &amp; rankings</button>
+       </div>
        <div id="pMissing"></div>
        <div class="pgrid">
          <div class="gcard">
@@ -1452,10 +1456,31 @@ async function apiPost(body){
   return j;
 }
 async function loadPlayers(force){
+  showRecalc(); $("pRecalcGo").onclick = runRecalc;
   if (P_LIST && !force) return renderPlayers();
   $("pList").innerHTML = `<div class="empty">Loading…</div>`;
   try { P_LIST = (await apiPost({ action: "players" })).players; renderPlayers(); }
   catch (e) { $("pList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+// Changes that need the full ratings job wait here until "Update ratings & rankings".
+const recalcList = () => JSON.parse(localStorage.getItem("dpcRecalc") || "[]");
+function markRecalc(name){ const l = recalcList(); if (!l.includes(name)) l.push(name); localStorage.setItem("dpcRecalc", JSON.stringify(l)); showRecalc(); }
+function showRecalc(msg){
+  const l = recalcList();
+  $("pRecalcSaid").textContent = msg || (l.length ? `${l.length} change${l.length > 1 ? "s" : ""} waiting: ${l.slice(0, 4).join(", ")}${l.length > 4 ? "…" : ""}. Recalculates every rating, the leaderboard and dashboards (about 1–2 minutes).`
+    : "Up to date. Run it after changing ratings, or to refresh everything.");
+}
+async function runRecalc(){
+  const btn = $("pRecalcGo"); btn.disabled = true; btn.textContent = "Updating…";
+  showRecalc("Running the ratings job — about 1–2 minutes. You can keep working.");
+  try {
+    const r = await (await fetch(`${CONFIG.RATINGS_API}?action=sync`)).json();
+    if (r.ok === false) throw new Error(r.error || "The update failed.");
+    localStorage.removeItem("dpcRecalc"); R_PLAYERS = null;
+    showRecalc(r.skipped ? "An update was already running — another one starts in a minute." : "Done. Ratings, rankings and dashboards are up to date.");
+    if (!r.skipped) loadPlayers(true);
+  } catch (e) { showRecalc("Didn't finish: " + e.message); }
+  btn.disabled = false; btn.textContent = "Update ratings & rankings";
 }
 const pRated = p => Object.keys(p.rated || {}).map(v => `${v} ${Number(p.rated[v].rating).toFixed(2)}`).join(" · ") || "No matches";
 function renderPlayers(){
@@ -1499,12 +1524,18 @@ function editPlayer(p){
     $("pForm").querySelectorAll("[data-ven]").forEach(el => { (inputs[el.dataset.ven] ||= {})[el.dataset.f] = el.value.trim(); });
     const btn = $("pSave"); btn.disabled = true; btn.textContent = "Saving…";
     try {
-      await apiPost({ action: "savePlayer", player: { name, phone, self: $("pfSelf").value.trim(), venue: $("pfVenue").value, girls: $("pfGirls").value === "1", inputs, isNew } });
-      fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {});
+      const saved = { name, phone, self: $("pfSelf").value.trim(), venue: $("pfVenue").value, girls: $("pfGirls").value === "1", inputs, isNew };
+      await apiPost({ action: "savePlayer", player: saved });
+      // Update the list here instead of reloading it from the sheet.
+      const at = P_LIST.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+      const row = { ...(at >= 0 ? P_LIST[at] : { rated: {} }), name, phone, self: saved.self, venue: saved.venue, girls: saved.girls, inputs, missing: false, isNew: false };
+      if (at >= 0) P_LIST[at] = row; else P_LIST.push(row);
       R_PLAYERS = null;
-      await loadPlayers(true);
-      editPlayer(P_LIST.find(x => x.name.toLowerCase() === name.toLowerCase()));
-      gMsg("pMsg", true, "Saved. Ratings and the leaderboard update in about a minute.");
+      const played = Object.keys(row.rated || {}).length > 0;
+      if (played) markRecalc(name);                                        // their rating inputs changed
+      else fetch(`${CONFIG.RATINGS_API}?action=syncPlayers`).catch(() => {}); // no matches: dashboards only
+      editPlayer(row);
+      gMsg("pMsg", true, played ? "Saved. Press “Update ratings & rankings” when you're done editing." : "Saved. They can log in in about a minute.");
     } catch (e) { gMsg("pMsg", false, e.message); btn.disabled = false; btn.textContent = "Save and recalculate"; }
   };
 }

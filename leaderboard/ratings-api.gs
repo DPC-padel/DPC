@@ -73,6 +73,7 @@ function doGet(e) {
       }
       case 'sync':
       case 'syncDashboard': return json_(syncNow_());
+      case 'syncPlayers': return json_(syncPlayersNow_());   // new player → dashboards only, no recalculation
       default: return json_({ success: false, message: 'Unknown action' });
     }
   } catch (err) {
@@ -151,7 +152,8 @@ function savePlayer_(body) {
   for (const v in ins) if (bad(ins[v].initial) || bad(ins[v].manual)) return { success: false, message: v + ': Initial R and Manual bonus must be numbers.' };
   const numOr = function (v) { return str_(v) === '' ? '' : Number(v); };
 
-  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  // Not the script lock: a ratings sync holds that for minutes, and a save shouldn't wait for it.
+  const lock = LockService.getUserLock(); lock.waitLock(10000);
   try {
     // Player_ID: update the row with this name, or add one.
     const sh = SS.getSheetByName('Player_ID'), t = tab_('Player_ID');
@@ -161,13 +163,12 @@ function savePlayer_(body) {
     let at = t.rows.findIndex(function (r) { return str_(r[iN]).toLowerCase() === k; });
     if (at < 0 && !p.isNew) return { success: false, message: name + ' is not in Player_ID.' };
     if (at >= 0 && p.isNew) return { success: false, message: name + ' is already in Player_ID — pick them from the list.' };
-    if (at < 0) {
+    if (at < 0) {                                                     // new: the whole row in one write
       const row = t.head.map(function () { return ''; });
       row[iN] = name;
+      Object.keys(set).forEach(function (label) { const i = t.col(label); if (i >= 0) row[i] = set[label]; });
       sh.appendRow(row);
-      at = t.rows.length;
-    }
-    Object.keys(set).forEach(function (label) {
+    } else Object.keys(set).forEach(function (label) {               // existing: only these cells (keeps any formulas)
       const i = t.col(label);
       if (i >= 0) sh.getRange(at + 2, i + 1).setValue(set[label]);
     });
@@ -538,6 +539,24 @@ function syncAll() {
   sb_('post', 'dashboard_cache', rows);
   sb_('delete', 'dashboard_cache?updated_at=lt.' + encodeURIComponent(now));   // players no longer in Player_ID
   Logger.log('Synced ' + rows.length + ' players and all three boards.');
+}
+
+// New player: rebuild the dashboards (login, name search) from the sheet as it is — no ratings job.
+// If a full sync is running it includes them anyway.
+function syncPlayersNow_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return { ok: true, skipped: 'a full sync is running — it includes the new player' };
+  try {
+    const d = build_(), now = new Date().toISOString(), rows = [];
+    d.players.forEach(function (p, ph) { rows.push({ phone: ph, key: dashKey_(ph), player: p, matches: d.matches.get(ph) || [], updated_at: now }); });
+    if (rows.length < 50) throw new Error('Only ' + rows.length + ' players in Player_ID — not syncing');
+    sb_('post', 'dashboard_cache', rows);
+    return { ok: true, synced: rows.length };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // Locked + debounced: overlapping pings can't stack; a burst collapses into one sync.
