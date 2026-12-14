@@ -358,20 +358,31 @@
   /* DPC Sundays: tournament results (photos from Instagram, img/sundays/) */
   #sundays { background: var(--bg); text-align: center; padding: 112px 40px 96px; }
   .sun-inner { max-width: 760px; margin: 0 auto; }
-  .sun-title { margin-bottom: 40px; }
-  .sun-latest { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-  .sun-card { position: relative; display: block; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: pointer; background: #111; aspect-ratio: 1078/1350; box-shadow: 0 10px 30px rgba(0,0,0,.08); transition: transform .25s, box-shadow .25s; }
-  .sun-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,.14); }
-  .sun-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .sun-card span { position: absolute; top: 12px; left: 12px; background: rgba(255,255,255,.92); color: #171513; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; padding: 5px 10px; border-radius: 100px; }
-  .sun-hint { font-size: 12px; color: rgba(0,0,0,.45); margin: 14px 0 44px; }
+  .sun-title { margin-bottom: 8px; }
+  .sun-date { font-size: 13px; color: rgba(0,0,0,.5); margin: 0 0 36px; }
+  .sun-latest { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; text-align: left; }
+  .sun-card { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--border-soft); border-radius: 14px; overflow: hidden; background: #fff; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform .25s, box-shadow .25s; }
+  .sun-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(0,0,0,.08); }
+  /* Crop the Instagram card to the players (top-middle), cutting its printed text */
+  .sun-ph { aspect-ratio: 3/2; overflow: hidden; background: #2d2a25; }
+  .sun-ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; transform: scale(1.12); transform-origin: 50% 30%; display: block; }
+  .sun-txt { padding: 16px 18px 18px; }
+  .sun-txt > span { display: block; }
+  .sun-tag { font-size: 10px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: rgba(0,0,0,.45); margin: 0 0 6px; }
+  .sun-win { font-family: var(--font-display); font-size: 24px; line-height: 1.15; margin: 0 0 2px; }
+  .sun-lbl { font-size: 12px; color: rgba(0,0,0,.5); margin: 0 0 12px; }
+  .sun-ru { font-size: 12px; color: rgba(0,0,0,.55); margin: 0; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+  .sun-more { display: inline-block; margin: 18px 0 48px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  .sun-past { font-size: 10px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: rgba(0,0,0,.45); margin: 0 0 6px; text-align: left; }
   .sun-list { text-align: left; border-top: 1px solid var(--border-soft); }
-  .sun-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; padding: 16px 4px; background: none; border: 0; border-bottom: 1px solid var(--border-soft); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .sun-row { display: grid; grid-template-columns: 80px 1fr 16px; align-items: center; gap: 12px; width: 100%; padding: 14px 4px; background: none; border: 0; border-bottom: 1px solid var(--border-soft); font: inherit; color: inherit; text-align: left; cursor: pointer; }
   .sun-row:hover { background: rgba(0,0,0,.02); }
-  .sun-row b { font-weight: 600; font-size: 14px; white-space: nowrap; }
-  .sun-row .ev { font-size: 13px; color: rgba(0,0,0,.5); display: block; margin-top: 2px; }
-  .sun-row .w { font-size: 13px; color: rgba(0,0,0,.65); text-align: right; }
-  .sun-row .w i { font-style: normal; color: rgba(0,0,0,.35); margin-left: 6px; }
+  .sun-row b { font-weight: 600; font-size: 14px; }
+  .sun-row .w { display: flex; flex-wrap: wrap; gap: 2px 28px; font-size: 13px; color: rgba(0,0,0,.65); }
+  .sun-row .w em { font-style: normal; color: rgba(0,0,0,.4); }
+  .sun-row i { font-style: normal; color: rgba(0,0,0,.35); font-size: 18px; }
+  .sun-row[hidden] { display: none; }
+  .sun-all { display: block; width: 100%; padding: 12px; border: 0; background: none; font: inherit; font-size: 12px; color: rgba(0,0,0,.5); cursor: pointer; }
   .sun-ig { display: block; width: fit-content; margin: 22px auto 0; font-size: 13px; color: var(--text); text-underline-offset: 4px; }
   #sunDlg { margin: auto; border: 0; padding: 0; border-radius: 16px; width: min(960px, 94vw); max-height: 92vh; background: var(--bg); box-shadow: 0 30px 80px rgba(0,0,0,.3); }
   #sunDlg::backdrop { background: rgba(10,10,10,.6); }
@@ -387,8 +398,21 @@
   .sd-imgs small { display: block; font-size: 11px; color: rgba(0,0,0,.5); margin-top: 6px; text-align: left; }
   @media (max-width: 680px) {
     #sundays { padding: 72px 20px; }
-    .sun-row { flex-direction: column; align-items: flex-start; gap: 4px; }
-    .sun-row .w { text-align: left; }
+    .sun-date { margin-bottom: 24px; }
+    .sun-latest { gap: 10px; }
+    .sun-card { flex-direction: row; gap: 14px; padding: 10px; border-radius: 12px; align-items: center; }
+    .sun-ph { width: 108px; flex: none; aspect-ratio: 1; border-radius: 8px; }
+    .sun-ph img { object-position: 50% 0; transform: scale(1.7); transform-origin: 50% 30%; }
+    .sun-txt { padding: 0; min-width: 0; }
+    .sun-tag { font-size: 9px; margin-bottom: 4px; }
+    .sun-win { font-size: 19px; }
+    .sun-lbl { font-size: 11px; margin-bottom: 6px; }
+    .sun-ru { font-size: 11px; padding-top: 0; border-top: 0; }
+    .sun-more { margin: 14px 0 32px; font-size: 12px; }
+    .sun-row { grid-template-columns: 1fr 16px; gap: 4px 12px; padding: 12px 0; }
+    .sun-row b { grid-column: 1; }
+    .sun-row .w { grid-column: 1; flex-direction: column; font-size: 12px; }
+    .sun-row i { grid-column: 2; grid-row: 1 / span 2; }
     .sd-imgs { grid-template-columns: 1fr 1fr; }
     .sd-ev { padding: 18px; }
   }
@@ -710,10 +734,12 @@ video::-webkit-media-controls-fullscreen-button {
 <!-- DPC SUNDAYS: results from our Instagram posts; add a new Sunday at the top of SUNDAYS below -->
 <section id="sundays" aria-labelledby="sunTitle">
   <div class="sun-inner">
-    <div class="section-eyebrow">DPC Sundays · Tournament results</div>
-    <h2 class="section-title sun-title" id="sunTitle"></h2>
+    <div class="section-eyebrow">DPC Sundays</div>
+    <h2 class="section-title sun-title" id="sunTitle">Latest champions</h2>
+    <p class="sun-date" id="sunDate"></p>
     <div class="sun-latest" id="sunLatest"></div>
-    <p class="sun-hint">Tap a photo for the runners-up and the points table</p>
+    <button type="button" class="sun-more" data-s="0">Photos &amp; points table →</button>
+    <p class="sun-past">Past Sundays</p>
     <div class="sun-list" id="sunList"></div>
     <a class="sun-ig" href="https://instagram.com/delhipadelcollective" target="_blank" rel="noopener">More on Instagram</a>
   </div>
@@ -749,15 +775,20 @@ video::-webkit-media-controls-fullscreen-button {
   var short = function (d) { return new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
   var src = function (e, k) { return "/img/sundays/" + e.img + "-" + k + ".jpg"; };
   var latest = SUNDAYS[0];
-  var n = latest.events.length;
-  document.getElementById("sunTitle").innerHTML = n > 1 ? (n === 2 ? "Two" : "Three") + " courts.<br>" + (n === 2 ? "Two" : "Three") + " champions." : "One court.<br>One champion.";
+  var plain = function (e) { return e.name.replace(/\s*#\d+$/, ""); };
+  var SHOW = 3; // past Sundays visible before "+ N more"
+  document.getElementById("sunDate").textContent = new Date(latest.date + "T00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   document.getElementById("sunLatest").innerHTML = latest.events.map(function (e) {
-    return '<button type="button" class="sun-card" data-s="0"><img src="' + src(e, 1) + '" alt="' + esc(e.name + " winners: " + e.win) + '" loading="lazy" width="1078" height="1350"></button>';
+    return '<button type="button" class="sun-card" data-s="0"><span class="sun-ph"><img src="' + src(e, 1) + '" alt="' + esc(e.name + " champions: " + e.win) + '" loading="lazy" width="1078" height="1350"></span>' +
+      '<span class="sun-txt"><span class="sun-tag">' + esc(e.name) + '</span><span class="sun-win">' + esc(e.win) + '</span><span class="sun-lbl">Champions</span><span class="sun-ru">Runners-up · ' + esc(e.ru) + "</span></span></button>";
   }).join("");
-  document.getElementById("sunList").innerHTML = SUNDAYS.slice(1).map(function (s, i) {
-    return '<button type="button" class="sun-row" data-s="' + (i + 1) + '"><span><b>' + short(s.date) + '</b><span class="ev">' + esc(s.events.map(function (e) { return e.name; }).join(" · ")) +
-      '</span></span><span class="w">' + esc(s.events.map(function (e) { return e.win; }).join(" · ")) + "<i>→</i></span></button>";
-  }).join("");
+  var past = SUNDAYS.slice(1);
+  document.getElementById("sunList").innerHTML = past.map(function (s, i) {
+    return '<button type="button" class="sun-row" data-s="' + (i + 1) + '"' + (i >= SHOW ? " hidden" : "") + '><b>' + short(s.date) + '</b><span class="w">' +
+      s.events.map(function (e) { return "<span><em>" + esc(plain(e)) + " ·</em> " + esc(e.win) + "</span>"; }).join("") + "</span><i>›</i></button>";
+  }).join("") + (past.length > SHOW ? '<button type="button" class="sun-all">+ ' + (past.length - SHOW) + " more Sundays</button>" : "");
+  var all = document.querySelector("#sundays .sun-all");
+  if (all) all.addEventListener("click", function () { document.querySelectorAll("#sundays .sun-row[hidden]").forEach(function (r) { r.hidden = false; }); all.remove(); });
   var dlg = document.getElementById("sunDlg");
   function open(i) {
     var s = SUNDAYS[i];
