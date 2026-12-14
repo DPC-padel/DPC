@@ -41,6 +41,8 @@ create table if not exists public.player_games (
 alter table public.player_games add column if not exists rounds jsonb;
 alter table public.player_games add column if not exists was_rounds jsonb;        -- the score before a player corrected it
 alter table public.player_games add column if not exists corrected_at timestamptz;
+alter table public.player_games add column if not exists rmin numeric;              -- planned game: rating range (optional)
+alter table public.player_games add column if not exists rmax numeric;
 create table if not exists public.player_game_seats (
   game_id bigint not null references public.player_games(id) on delete cascade,
   seat    int not null check (seat between 1 and 4),
@@ -225,11 +227,14 @@ begin
     raise exception 'You can add 3 games a day.';
   end if;
   if played then perform pg_check_rounds_(g->'rounds'); end if;
-  insert into player_games (status, added_by, date, time, place, rounds, scored_by, scored_at)
+  if (g->>'rmin')::numeric not between 1 and 7 or (g->>'rmax')::numeric not between 1 and 7
+     or (g->>'rmin')::numeric > (g->>'rmax')::numeric then raise exception 'Check the rating range.'; end if;
+  insert into player_games (status, added_by, date, time, place, rounds, scored_by, scored_at, rmin, rmax)
   values (case when played then 'pending' else 'open' end, me,
           coalesce(nullif(g->>'date', '')::date, (now() at time zone 'Asia/Kolkata')::date),
           nullif(left(g->>'time', 30), ''), nullif(left(g->>'place', 60), ''),
-          case when played then g->'rounds' end, case when played then me end, case when played then now() end)
+          case when played then g->'rounds' end, case when played then me end, case when played then now() end,
+          case when not played then round((g->>'rmin')::numeric, 1) end, case when not played then round((g->>'rmax')::numeric, 1) end)
   returning id, code into gid, c;
   insert into player_game_seats (game_id, seat, name, phone) values (gid, 1, (select player->>'name' from dashboard_cache where phone = me), me);
   for s in select * from jsonb_array_elements(coalesce(g->'seats', '[]'::jsonb)) loop
@@ -261,7 +266,7 @@ begin
     'added_by', (select name from player_game_seats where game_id = g.id and phone = g.added_by),
     'scored_by_seat', (select seat from player_game_seats where game_id = g.id and phone = g.scored_by),
     'confirmed_by', (select name from player_game_seats where game_id = g.id and phone = g.confirmed_by),
-    'you', pg_who_(g.id, k, ph),
+    'you', pg_who_(g.id, k, ph), 'rmin', g.rmin, 'rmax', g.rmax, 'my_rating', pg_rating_(pg_me_(k)),
     'seats', (select jsonb_agg(jsonb_build_object('seat', seat, 'name', name, 'rating', pg_rating_(phone),
                 'has_phone', phone is not null, 'answer', answer, 'answered_at', answered_at,
                 'member', exists (select 1 from dashboard_cache d where d.phone = s.phone)) order by seat)

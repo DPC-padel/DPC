@@ -46,6 +46,8 @@ select.inp{-webkit-appearance:none;appearance:none;padding-right:30px;background
 .chips{display:flex;gap:6px}
 .pchip{flex:1;min-width:0;padding:10px 6px;border-radius:100px;border:1px solid rgba(0,0,0,.14);background:#fff;font:inherit;font-size:.85rem;font-weight:600;text-transform:none;letter-spacing:0;color:rgba(0,0,0,.65);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.lvls{display:flex;flex-wrap:wrap;gap:6px}.lvls .pchip{flex:0 0 auto;padding:8px 12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tag{font-size:.78rem;font-weight:600;padding:4px 10px;border-radius:100px;background:var(--accent-light);color:var(--accent)}
 .teams{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);align-items:center;margin-top:12px}
 .tile{border-radius:12px;padding:12px;font-size:.92rem;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
 .tile small{display:block;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px}
@@ -117,6 +119,18 @@ const $ = id => document.getElementById(id), app = $("app");
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const msg = (el, ok, t) => $(el).innerHTML = `<div class="msg ${ok ? "ok" : "err"}">${esc(t)}</div>`;
 const fmtDate = d => new Date(d + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+// Levels by rating (DPC's own bands).
+const LEVELS = [["Beginner", null, 2.2], ["Lower intermediate", 2.3, 2.9], ["Intermediate", 3.0, 3.5], ["Intermediate+", 3.5, null]];
+const lvlOf = r => r < 2.3 ? "Beginner" : r < 3 ? "Lower intermediate" : r <= 3.5 ? "Intermediate" : "Intermediate+";
+const num = v => v === "" || v == null ? null : +v;
+function levelText(lo, hi){   // → ["Intermediate", "rating 3.0–3.5"] or null
+  lo = num(lo); hi = num(hi); if (lo == null && hi == null) return null;
+  const band = LEVELS.find(([, a, b]) => a === lo && b === hi);
+  const a = lo != null ? lvlOf(lo) : lvlOf(hi), b = hi != null ? lvlOf(hi) : lvlOf(lo);
+  const name = band ? band[0] : a === b ? a : `${a} to ${b}`;
+  const f = x => x.toFixed(1);
+  return [name, "rating " + (lo != null && hi != null ? `${f(lo)}–${f(hi)}` : lo != null ? `${f(lo)}+` : `up to ${f(hi)}`)];
+}
 const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
 const first = n => String(n || "").trim().split(/\s+/)[0];
 // Typed phone for people who aren't logged in; remembered for this tab only.
@@ -191,6 +205,11 @@ function home(){
         <label>Date</label><input class="inp" type="date" id="fDate" value="${today()}"/>
         <div class="two planOnly"><div><label>Time</label><input class="inp" id="fTime" placeholder="7 PM"/></div>
           <div><label>Where</label><input class="inp" id="fPlace" placeholder="Court / club"/></div></div>
+        <div class="planOnly"><label>Level (optional)</label>
+          <div class="lvls" id="fLvl">${LEVELS.map(([n], i) => `<button type="button" class="pchip" data-l="${i}">${n}</button>`).join("")}<button type="button" class="pchip on" data-l="">Any level</button></div>
+          <div class="two" style="grid-template-columns:1fr 1fr"><div><label>Rating from</label><input class="inp" id="fMin" inputmode="decimal" placeholder="2.5"/></div>
+            <div><label>to</label><input class="inp" id="fMax" inputmode="decimal" placeholder="3.5"/></div></div>
+          <div class="hint" id="fLvlSaid">Open to every level.</div></div>
         <label>Players</label>
         <div class="picked me"><span>You</span></div>
         ${[2,3,4].map(s => `<div id="seat${s}" style="margin-top:8px"></div>`).join("")}
@@ -202,6 +221,12 @@ function home(){
       <div class="card"><span class="lbl">Your games</span><div id="mine" class="glist"><div class="empty">Loading…</div></div></div>
     </div>`;
   [2,3,4].forEach(seatField);
+  const lvlSaid = () => { const t = levelText($("fMin").value, $("fMax").value), lo = num($("fMin").value), hi = num($("fMax").value);
+    document.querySelectorAll("#fLvl button").forEach(b => b.classList.toggle("on", b.dataset.l === "" ? !t : !!t && LEVELS[b.dataset.l][1] === lo && LEVELS[b.dataset.l][2] === hi));
+    $("fLvlSaid").textContent = t ? `${t[0]} · ${t[1]}` : "Open to every level."; };
+  document.querySelectorAll("#fLvl button").forEach(b => b.onclick = () => { const L = LEVELS[b.dataset.l] || [, null, null];
+    $("fMin").value = L[1] != null ? L[1].toFixed(1) : ""; $("fMax").value = L[2] != null ? L[2].toFixed(1) : ""; lvlSaid(); });
+  $("fMin").oninput = $("fMax").oninput = lvlSaid;
   const setMode = m => { MODE = m;
     document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
     document.querySelectorAll(".planOnly").forEach(e => e.style.display = m === "plan" ? "" : "none");
@@ -243,7 +268,11 @@ async function create(){
     seats.forEach(x => { if (x.phone && x.phone.length < 10) throw new Error(`Check ${x.name}'s phone number, or leave it empty.`); });
     const g = { date: $("fDate").value, seats };
     if (MODE === "played") { if (seats.length < 3) throw new Error("Add all 4 players."); g.rounds = readRounds(); }
-    else { g.time = $("fTime").value.trim(); g.place = $("fPlace").value.trim(); }
+    else { g.time = $("fTime").value.trim(); g.place = $("fPlace").value.trim();
+      const lo = num($("fMin").value.trim()), hi = num($("fMax").value.trim());
+      if ([lo, hi].some(x => x != null && !(x >= 1 && x <= 7))) throw new Error("Ratings go from 1 to 7.");
+      if (lo != null && hi != null && lo > hi) throw new Error("The rating range is the wrong way round.");
+      g.rmin = lo; g.rmax = hi; }
     btn.disabled = true; btn.textContent = "Saving…";
     const code = await rpc("pg_create", { k: KEY, g });
     location.href = `?g=${code}&new=1`;
@@ -267,6 +296,8 @@ async function game(code){
   const fresh = new URLSearchParams(location.search).has("new");
   const seat = n => g.seats.find(s => s.seat === n), full = g.seats.length === 4, empty = [2,3,4].filter(n => !seat(n));
   const names = { 1: first(seat(1)?.name), 2: first(seat(2)?.name) || "Open", 3: first(seat(3)?.name) || "Open", 4: first(seat(4)?.name) || "Open" };
+  const lv = levelText(g.rmin, g.rmax);
+  const outside = lv && g.my_rating != null && ((g.rmin != null && g.my_rating < g.rmin) || (g.rmax != null && g.my_rating > g.rmax));
   const deadline = g.scored_at ? new Date(new Date(g.scored_at).getTime() + 864e5).toLocaleString("en-IN", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
 
   const rounds = (g.rounds || []).map(r => { const t = r.sets.reduce((a, [x, y]) => [a[0] + (x > y), a[1] + (y > x), a[2] + x, a[3] + y], [0,0,0,0]);
@@ -291,7 +322,8 @@ async function game(code){
   let act = "";
   if (g.status === "open" && empty.length && !g.you) act = `<div class="card"><span class="lbl">Join this game</span>
       ${KEY ? "" : `<input class="inp" id="jName" placeholder="Your name"/><input class="inp" style="margin-top:8px" id="jPhone" inputmode="numeric" placeholder="Your phone"/>`}
-      <button class="cta" id="gJoin">Join</button><div id="gMsg"></div></div>`;
+      ${outside ? `<div class="hint" style="color:#c4622d">This game is for ${esc(lv[1])}. You're ${(+g.my_rating).toFixed(2)}. You can still join.</div>` : lv && g.my_rating != null ? `<div class="hint">Your rating ${(+g.my_rating).toFixed(2)} fits this game.</div>` : ""}
+      <button class="cta" id="gJoin">${outside ? "Join anyway" : "Join"}</button><div id="gMsg"></div></div>`;
   else if (g.status === "open" && full && g.you === 1) act = `<div class="card"><span class="lbl">Played? Add the score</span>${phoneField}<div id="gRounds"></div>
       <div id="gMsg"></div><button class="cta" id="gScore">Save and send to confirm</button></div>`;
   else if (canAnswer) act = `<div class="card"><span class="lbl">Is this score right?</span>${phoneField}
@@ -312,6 +344,7 @@ async function game(code){
     ${fresh ? `<div class="msg ok" style="margin:0 0 14px">${g.status === "open" ? "Game created. Send the link so friends can join." : "Saved. Send it to the others to confirm."}</div>` : ""}
     <h1>${g.place ? esc(g.place) : "Padel game"}</h1>
     <div class="sub">${fmtDate(g.date)}${g.time ? " · " + esc(g.time) : ""} · added by ${esc(g.added_by || "a player")}</div>
+    ${lv || (g.status === "open" && empty.length) ? `<div class="tags">${lv ? `<span class="tag">${esc(lv[0])}</span><span class="tag">${esc(lv[1][0].toUpperCase() + lv[1].slice(1))}</span>` : ""}${g.status === "open" && empty.length ? `<span class="tag">${empty.length} spot${empty.length > 1 ? "s" : ""} open</span>` : ""}</div>` : ""}
     <div class="cols">
       <div>
         <div class="card"><span class="chip ${g.status}">${g.status === "open" && full ? "Full" : STATUS[g.status]}</span>
@@ -371,7 +404,7 @@ async function game(code){
   if ($("gWa")) $("gWa").onclick = () => {
     const games = (g.rounds || []).map(r => `${team(names, r.a)} ${r.sets.map(x => x.join("-")).join(" ")} ${team(names, r.b)}`).join("\n");
     const text = (g.status === "open"
-      ? `Padel ${fmtDate(g.date)}${g.time ? ", " + g.time : ""}${g.place ? " at " + g.place : ""}. Join the game: ${link}`
+      ? `Padel · ${fmtDate(g.date)}${g.time ? ", " + g.time : ""}${g.place ? " at " + g.place : ""}${lv ? `\n${lv[0]} · ${lv[1]}` : ""}\n${empty.length ? `${empty.length} spot${empty.length > 1 ? "s" : ""} open — join here` : "Game link"}: ${link}`
       : `Our padel on ${fmtDate(g.date)}:\n${games}\n\nPlease confirm the score: ${link}`)
       + ($("gInv").checked ? `\n\nNot on DPC yet? Track your rating and games: ${SITE}/login/` : "");
     window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank");
@@ -386,7 +419,7 @@ async function game(code){
     const d = document.createElement("dialog"); d.className = "qrd";
     d.innerHTML = `<button class="qrx" type="button" aria-label="Close">×</button><h2>${g.status === "open" ? "Scan to join" : "Scan to confirm"}</h2>
       <div class="hint">Point their phone camera here</div><div class="qrbox">${q.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
-      <div class="qrs">${g.status === "open" ? esc(fmtDate(g.date)) : games}</div>
+      <div class="qrs">${g.status === "open" ? esc(fmtDate(g.date)) + (lv ? `<br>${esc(lv[0])} · ${esc(lv[1])}` : "") : games}</div>
       <div class="hint">${g.status === "open" ? "Opens this game — they tap Join" : "Opens this game — they tap Confirm"}</div>`;
     document.body.appendChild(d); d.showModal();
     const bye = () => { d.close(); d.remove(); };
