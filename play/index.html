@@ -279,7 +279,7 @@ async function game(code){
     : !s.has_phone ? `<span class="st">no number — can't confirm</span>` : `<span class="st">not yet</span>`;
   const people = `<div class="ppl">${[1,2,3,4].map(n => seat(n) ? `<div><span>${esc(seat(n).name)}${seat(n).rating ? ` <span class="r">${(+seat(n).rating).toFixed(2)}</span>` : ""}${g.you === n ? ` <span class="r">(you)</span>` : ""}</span>${said(seat(n))}</div>`
     : `<div><span class="r">Open spot</span><span></span></div>`).join("")}</div>`;
-  const status = { open: full ? "Planned · add the score after you play." : `Planned · ${empty.length} open spot${empty.length > 1 ? "s" : ""}.`,
+  const status = { open: full ? (g.you === 1 ? "Full · add the score after you play." : `Full · ${esc(names[1] || "the player who made it")} adds the score after you play.`) : `Planned · ${empty.length} open spot${empty.length > 1 ? "s" : ""}.`,
     pending: `Counts as soon as one player confirms, or by ${deadline} if nobody answers.`,
     confirmed: g.auto ? "Counted after 24 hours — nobody answered." : `Counted · confirmed by ${esc(g.confirmed_by || "DPC")}.`,
     disputed: `Someone says it's wrong${g.note ? `: “${esc(g.note)}”` : ""}. DPC will check it.` }[g.status];
@@ -292,7 +292,7 @@ async function game(code){
   if (g.status === "open" && empty.length && !g.you) act = `<div class="card"><span class="lbl">Join this game</span>
       ${KEY ? "" : `<input class="inp" id="jName" placeholder="Your name"/><input class="inp" style="margin-top:8px" id="jPhone" inputmode="numeric" placeholder="Your phone"/>`}
       <button class="cta" id="gJoin">Join</button><div id="gMsg"></div></div>`;
-  else if (g.status === "open" && full && (g.you || !KEY)) act = `<div class="card"><span class="lbl">Played? Add the score</span>${phoneField}<div id="gRounds"></div>
+  else if (g.status === "open" && full && g.you === 1) act = `<div class="card"><span class="lbl">Played? Add the score</span>${phoneField}<div id="gRounds"></div>
       <div id="gMsg"></div><button class="cta" id="gScore">Save and send to confirm</button></div>`;
   else if (canAnswer) act = `<div class="card"><span class="lbl">Is this score right?</span>${phoneField}
       <div class="row"><button class="cta" id="gYes">Confirm</button><button class="cta ghost" id="gNo">That's wrong</button></div>
@@ -303,7 +303,7 @@ async function game(code){
       <div id="gMsg"></div></div>`;
 
   const link = `${SITE}/play/?g=${g.code}`;
-  const share = (g.status === "open" || (g.status === "pending" && g.you)) ? `<div class="card">
+  const share = ((g.status === "open" && (!full || g.you === 1)) || (g.status === "pending" && g.you)) ? `<div class="card">
       <span class="lbl">${g.status === "open" ? "Invite friends" : "Ask the others to confirm"}</span>
       <label class="check" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:.85rem"><input type="checkbox" id="gInv" checked/> Add a DPC invite for friends not on DPC yet</label>
       <button class="cta wa" id="gWa">Send on WhatsApp</button><button class="cta" style="margin-top:10px" id="gQr">Show QR code</button><button class="cta ghost" style="margin-top:10px" id="gCopy">Copy link</button><div class="hint" style="margin-top:8px">Playing together? Let them scan your phone.</div></div>` : "";
@@ -314,7 +314,7 @@ async function game(code){
     <div class="sub">${fmtDate(g.date)}${g.time ? " · " + esc(g.time) : ""} · added by ${esc(g.added_by || "a player")}</div>
     <div class="cols">
       <div>
-        <div class="card"><span class="chip ${g.status}">${STATUS[g.status]}</span>
+        <div class="card"><span class="chip ${g.status}">${g.status === "open" && full ? "Full" : STATUS[g.status]}</span>
           ${rounds ? `<div style="margin-top:8px">${rounds}</div>` : ""}
           ${g.was ? `<div class="hint" style="margin-top:6px">Corrected by ${esc(names[g.scored_by_seat] || "a player")} · was ${esc(g.was.map(r => r.sets.map(x => x.join("-")).join(" ")).join(" · "))}${g.note ? ` · “${esc(g.note)}”` : ""}</div>` : ""}
           <div class="hint" style="margin-top:10px">${status}</div></div>
