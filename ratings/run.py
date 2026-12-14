@@ -12,7 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import VENUES, compute, key, match_score, num
 
 FINAL = ["Name", "Contact Number", "Score", "Rating", "Semi R", "Match R", "Weighted sum", "Initial R", "Matches played",
-         "Win rate", "Tournament wins", "matches bonus", "win rate bonus", "Tournament bonus", "Ranking", "Verified", "Manual bonus"]
+         "Win rate", "Tournament wins", "matches bonus", "win rate bonus", "Tournament bonus", "Ranking", "Verified", "Manual bonus",
+         "Added games"]
 SUB = {"Americano": ("americano", ["MP", "Score"]),
        "tournament": ("tournament", ["MP", "Won", "Loss", "F Pts", "A Pts", "Score"]),
        "personal": ("personal", ["MP", "Score"])}
@@ -63,11 +64,8 @@ def build(state, matches):
                 i = inputs.get((v, key(p["name"])), {})
                 if num(i.get("initial_r")) is None:
                     inputs[(v, key(p["name"]))] = dict(i, initial_r=s)
-    # Still none → the starting rating a player-added game gave them (player_seeds).
-    for sd in state.get("seeds", []):
-        i = inputs.get((sd["venue"], key(sd["name_key"])), {})
-        if num(i.get("initial_r")) is None:
-            inputs[(sd["venue"], key(sd["name_key"]))] = dict(i, initial_r=num(sd["seed"]))
+    # No rating at all → engine.player_games starts them from the rated players in their first added game
+    # (replaces the old player_seeds, which used one player's rating).
     bonus = {}
     for b in state.get("bonus", []):
         t = bonus.setdefault(key(b["name"]), {})

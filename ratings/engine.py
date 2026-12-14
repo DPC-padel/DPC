@@ -29,6 +29,88 @@ VENUES = {
 }
 AMERICANO_POINTS = {1: 12, 2: 10, 3: 8, 4: 6, 5: 5, 6: 3, 7: 2, 8: 1}
 
+# ── Games players add on /play/ (matches.source = 'player') — decided 14 Dec 2026 ──
+# Every set moves the rating by a step for its margin (1 game 0.01, 2-3 games 0.04, 4 games 0.06,
+# 5-6 games 0.08; a super tie-break's margin counts 6/10), times an upset factor 0.5-1.5 from the two
+# teams' average ratings: underdogs who win gain more, favourites who win gain less, favourites who
+# lose drop more. Winners up, losers down. Capped at 0.10 a set.
+# New players (no rating yet) start at the average of the rated players in their first game and
+# move 2.5x as fast (cap 0.25 a set) for their first 5 games.
+STEPS = ((1, .01), (3, .04), (4, .06))
+NEW_GAMES, NEW_SPEED = 5, 2.5
+
+
+def set_step(a, b):
+    m = abs(a - b)
+    if max(a, b) >= 8:                       # super tie-break to 10
+        m = round(m * .6)
+    if m == 0:
+        return 0
+    return next((s for lim, s in STEPS if m <= lim), .08)
+
+
+def set_change(team, opp, a, b, new=False):
+    """Rating change for one set won a-b by a team rated `team` against a team rated `opp`."""
+    step = set_step(a, b)
+    if not step:
+        return 0
+    e = 1 / (1 + 10 ** (opp - team))          # chance the team was expected to have
+    f = min(1.5, max(.5, 2 * (1 - e) if a > b else 2 * e))
+    d = min(step * f * (NEW_SPEED if new else 1), .25 if new else .10)
+    return d if a > b else -d
+
+
+def parse_sets(scores):
+    out = []
+    for x in str(scores or "").replace(",", " ").split():
+        p = x.split("-")
+        if len(p) == 2 and p[0].strip().isdigit() and p[1].strip().isdigit():
+            out.append((int(p[0]), int(p[1])))
+    return out
+
+
+def player_games(out, matches, known):
+    """Replays the added games in date order on top of the ratings `out` already has. Returns
+    {(venue, name key): (start or None, total change)} — start is set for players who had no rating."""
+    rows = sorted((m for m in matches if m.get("source") == "player" and m.get("type") == "Personal"),
+                  key=lambda m: (str(m.get("date") or ""), str(m.get("notes") or ""), str(m.get("match_id") or "")))
+    cur = {(v, key(r["Name"])): r["Rating"] for v, t in out.items() for r in t if (v, key(r["Name"])) in known}
+    orig, start, total, games = dict(cur), {}, {}, {}
+
+    def rating(name, v):
+        k = key(name)
+        if (v, k) in cur:
+            return cur[(v, k)]
+        return next((x for (vv, kk), x in cur.items() if kk == k), None)
+
+    group = {}
+    for m in rows:
+        group.setdefault((str(m.get("date")), str(m.get("notes") or m.get("match_id"))), []).append(m)
+    for g in group.values():
+        # New players get their start from the rated players in this game.
+        for m in g:
+            v, k = m["venue"], key(m["player_name"])
+            if rating(m["player_name"], v) is None:
+                rated = [x for x in (rating(n, v) for n in (m.get("partner"), m.get("opp1"), m.get("opp2")) if n) if x is not None]
+                cur[(v, k)] = start[(v, k)] = round(sum(rated) / len(rated), 2) if rated else 3.0
+        snap = dict(cur)
+        for m in g:
+            v, k = m["venue"], key(m["player_name"])
+            me = snap[(v, k)]
+            look = lambda n: (rating(n, v) if n else None)
+            mate = look(m.get("partner"))
+            opps = [x for x in (look(m.get("opp1")), look(m.get("opp2"))) if x is not None]
+            team = (me + mate) / 2 if mate is not None else me
+            opp = sum(opps) / len(opps) if opps else team
+            new = (v, k) in start and games.get((v, k), 0) < NEW_GAMES
+            d = sum(set_change(team, opp, a, b, new) for a, b in parse_sets(m.get("scores")))
+            total[(v, k)] = total.get((v, k), 0) + d
+            games[(v, k)] = games.get((v, k), 0) + 1
+        for (v, k), d in total.items():
+            base = start.get((v, k), orig.get((v, k)))
+            cur[(v, k)] = min(4.9, max(1.0, base + d))
+    return {vk: (start.get(vk), d) for vk, d in total.items()}
+
 
 def key(name):
     return str(name or "").strip().casefold()
@@ -90,7 +172,7 @@ def compute(matches, adjustments, inputs, bonus, order):
         for f in ("am_pts", "am_mp", "tm_pts", "tm_mp", "tm_w", "tm_l", "tm_f", "tm_a", "score", "wr_bonus"):
             tot[f] = tot.get(f, 0) + (num(a.get(f)) or 0)
 
-    out = {}
+    out, known = {}, set()
     for v, R in VENUES.items():
         # Who is listed: everyone who played here (first-appearance order), then
         # ADJUSTMENTS players for this venue who never played here.
@@ -116,7 +198,7 @@ def compute(matches, adjustments, inputs, bonus, order):
             tm_f = _sum(num(m.get("points_for")) for m in tm) + A.get("tm_f", 0)
             tm_a = _sum(num(m.get("points_against")) for m in tm) + A.get("tm_a", 0)
             tm_score = _sum(m["score"] for m in tm) + A.get("tm_pts", 0)
-            pers = rows_of(R["personal_from"], "Personal", k)
+            pers = [m for m in rows_of(R["personal_from"], "Personal", k) if m.get("source") != "player"]
             pers_score = _sum(m["score"] for m in pers)
 
             score = tm_score * 3 + am_score * 1.5 + pers_score + A.get("score", 0)
@@ -148,9 +230,19 @@ def compute(matches, adjustments, inputs, bonus, order):
                 "tournament": {"MP": tm_mp, "Won": tm_w, "Loss": tm_l, "F Pts": tm_f, "A Pts": tm_a, "Score": tm_score},
                 "personal": {"MP": len([m for m in by.get((v, "Personal", k), [])]),
                              "Score": _sum(m["score"] for m in by.get((v, "Personal", k), []))},
+                "Added games": 0,
             })
+            if played or pers or tm_mp or initial or A:
+                known.add((v, k))
+        out[v] = table
+    for (v, k), (st, d) in player_games(out, matches, known).items():
+        for r in out[v]:
+            if key(r["Name"]) == k:
+                base = st if st is not None else r["Rating"]
+                r["Added games"] = round(d, 3)
+                r["Rating"] = xround(min(4.9, max(1.0, base + d)), 2)
+    for table in out.values():
         for r in table:   # Ranking: by rating, ties by score
             r["Ranking"] = 1 + sum(1 for o in table if o["Rating"] > r["Rating"]) + \
                            sum(1 for o in table if o["Rating"] == r["Rating"] and o["Score"] > r["Score"])
-        out[v] = table
     return out
