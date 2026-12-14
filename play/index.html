@@ -43,6 +43,26 @@ select.inp{-webkit-appearance:none;appearance:none;padding-right:30px;background
 .sc .t{font-size:.82rem;color:rgba(0,0,0,.6);font-weight:600;min-width:0}
 .sc .inp{text-align:center;padding:10px 4px}
 .sc select.inp{text-align:left;padding:10px 28px 10px 10px;font-size:14px}
+.chips{display:flex;gap:6px}
+.pchip{flex:1;min-width:0;padding:10px 6px;border-radius:100px;border:1px solid rgba(0,0,0,.14);background:#fff;font:inherit;font-size:.85rem;font-weight:600;text-transform:none;letter-spacing:0;color:rgba(0,0,0,.65);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.teams{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);align-items:center;margin-top:12px}
+.tile{border-radius:12px;padding:12px;font-size:.92rem;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.tile small{display:block;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px}
+.ta{background:rgba(44,79,143,.08);border:1px solid rgba(44,79,143,.3)}.ta small{color:#2c4f8f}
+.tb{background:rgba(196,98,45,.08);border:1px solid rgba(196,98,45,.3)}.tb small{color:#c4622d}
+.vs{text-align:center;font-size:.72rem;font-weight:700;color:rgba(0,0,0,.4)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;flex:none}.d0{background:#2c4f8f}.d1{background:#c4622d}
+.sb{border:1px solid rgba(0,0,0,.1);border-radius:12px;overflow:hidden;background:#fff}
+.sbr{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,46px);gap:6px;align-items:center;padding:8px 10px}
+.gcard .sbr{grid-template-columns:minmax(0,1fr) 56px}
+.sbr+.sbr{border-top:1px solid rgba(0,0,0,.07)}
+.sbh{font-size:.68rem;font-weight:700;color:rgba(0,0,0,.4);text-align:center;padding:8px 10px 0}.sbh+.sbr{border-top:0}
+.tn{display:flex;align-items:center;font-size:.85rem;font-weight:600;line-height:1.3;min-width:0;overflow-wrap:anywhere}
+.inp.box{text-align:center;padding:10px 2px;font-size:1.05rem;font-weight:700;font-variant-numeric:tabular-nums}
+.gcard{border:1px solid rgba(0,0,0,.1);border-radius:12px;padding:10px;margin-top:10px}
+.gcard .sb{margin-top:8px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;font-size:.75rem;color:rgba(0,0,0,.45);margin-bottom:8px}.gh b{font-size:.9rem;color:#171513}
 .link{border:0;background:none;color:var(--accent);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;margin-top:10px}
 .cta{display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:100px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;text-align:center;text-decoration:none}
 .cta.wa{background:#1f8f4e}.cta.ghost{background:#fff;color:#171513;border:1px solid rgba(0,0,0,.14)}
@@ -109,21 +129,30 @@ let RR;
 const newRR = () => ({ mode: "same", pair: 0, sets: [["",""],["",""],["",""]], games: PAIRS.map((_, i) => ({ p: i, x: "", y: "" })) });
 const team = (names, t) => t.map(s => names[s]).join(" + ");
 function renderRounds(el, names){
-  const P = RR.pair, opt = sel => PAIRS.map((p, i) => `<option value="${i}" ${i === sel ? "selected" : ""}>${esc(team(names, p[0]))} v ${esc(team(names, p[1]))}</option>`).join("");
-  const num = (v, attr) => `<input class="inp" inputmode="numeric" maxlength="2" value="${esc(v)}" ${attr}/>`;
+  // Teams come from one choice: who seat 1 partnered (PAIRS[i] puts seat i+2 with seat 1).
+  const me = names[1] === "You" ? "your" : esc(names[1]) + "’s";
+  const chips = (sel, attr) => `<div class="chips">${PAIRS.map((p, i) => `<button type="button" class="pchip${i === sel ? " on" : ""}" ${attr}="${i}">${esc(names[p[0][1]])}</button>`).join("")}</div>`;
+  const nm = t => `<span>${t.map(x => esc(names[x])).join("<br>")}</span>`;
+  const num = (v, attr) => `<input class="inp box" inputmode="numeric" maxlength="2" value="${esc(v)}" ${attr}/>`;
+  const row = (k, t, cells) => `<div class="sbr"><span class="tn"><i class="dot d${k}"></i>${nm(t)}</span>${cells}</div>`;
+  const P = PAIRS[RR.pair];
   el.innerHTML = `<span class="lbl">Same partners every game?</span>
     <div class="seg"><button type="button" data-mode="same">Yes</button><button type="button" data-mode="rotate">No, we rotated</button></div>
     ${RR.mode === "same" ? `
-      <span class="lbl">Teams</span><select class="inp" data-pair>${opt(P)}</select>
-      <div class="sc"><span></span><span class="h">${esc(team(names, PAIRS[P][0]))}</span><span class="h">${esc(team(names, PAIRS[P][1]))}</span></div>
-      ${RR.sets.map((s, i) => `<div class="sc" style="margin-top:6px"><span class="t">Set ${i + 1}${i === 2 ? ` <span class="hint">if played</span>` : ""}</span>${num(s[0], `data-set="${i}" data-k="0"`)}${num(s[1], `data-set="${i}" data-k="1"`)}</div>`).join("")}`
-    : `<div class="hint">One row per game: who played together, and the score. Each game counts on its own.</div>
-      ${RR.games.map((g, i) => `<div class="sc"><select class="inp" data-g="${i}">${opt(g.p)}</select>${num(g.x, `data-g="${i}" data-k="x"`)}${num(g.y, `data-g="${i}" data-k="y"`)}</div>`).join("")}
+      <span class="lbl">Who was ${me} partner?</span>${chips(RR.pair, "data-pair")}
+      <div class="teams"><div class="tile ta"><small>Team A</small>${P[0].map(x => esc(names[x])).join("<br>")}</div><span class="vs">vs</span><div class="tile tb"><small>Team B</small>${P[1].map(x => esc(names[x])).join("<br>")}</div></div>
+      <span class="lbl">Score</span>
+      <div class="sb"><div class="sbr sbh"><span></span><span>Set 1</span><span>Set 2</span><span>Set 3</span></div>
+        ${[0, 1].map(k => row(k, P[k], RR.sets.map((s, i) => num(s[k], `data-set="${i}" data-k="${k}" aria-label="Set ${i + 1}, team ${k ? "B" : "A"}"`)).join(""))).join("")}
+      </div><div class="hint">Leave Set 3 empty if you didn't play it.</div>`
+    : `<div class="hint">One card per game: pick ${me} partner, then the games each team won.</div>
+      ${RR.games.map((g, i) => `<div class="gcard"><div class="gh"><b>Game ${i + 1}</b><span>${me} partner</span></div>${chips(g.p, `data-gp="${i}" data-v`)}
+        <div class="sb">${[0, 1].map(k => row(k, PAIRS[g.p][k], num(k ? g.y : g.x, `data-g="${i}" data-k="${k ? "y" : "x"}" aria-label="Game ${i + 1}, team ${k ? "B" : "A"}"`))).join("")}</div></div>`).join("")}
       ${RR.games.length < 12 ? `<button type="button" class="link" data-add>+ Add game</button>` : ""}`}`;
   el.querySelectorAll("[data-mode]").forEach(b => { b.classList.toggle("on", b.dataset.mode === RR.mode); b.onclick = () => { RR.mode = b.dataset.mode; renderRounds(el, names); }; });
-  const pair = el.querySelector("[data-pair]"); if (pair) pair.onchange = () => { RR.pair = +pair.value; renderRounds(el, names); };
+  el.querySelectorAll("[data-pair]").forEach(b => b.onclick = () => { RR.pair = +b.dataset.pair; renderRounds(el, names); });
+  el.querySelectorAll("[data-gp]").forEach(b => b.onclick = () => { RR.games[+b.dataset.gp].p = +b.dataset.v; renderRounds(el, names); });
   el.querySelectorAll("[data-set]").forEach(i => i.oninput = () => RR.sets[+i.dataset.set][+i.dataset.k] = i.value.trim());
-  el.querySelectorAll("select[data-g]").forEach(s => s.onchange = () => RR.games[+s.dataset.g].p = +s.value);
   el.querySelectorAll("input[data-g]").forEach(i => i.oninput = () => RR.games[+i.dataset.g][i.dataset.k] = i.value.trim());
   const add = el.querySelector("[data-add]"); if (add) add.onclick = () => { RR.games.push({ p: RR.games.length % 3, x: "", y: "" }); renderRounds(el, names); };
 }
