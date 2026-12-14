@@ -7,6 +7,9 @@
 --    plans a game         → shares the link on WhatsApp; friends join; anyone in it adds the score later.
 --  Any other player confirms from the link (one confirm counts it); no answer in 24 hours → counts
 --  anyway (the ratings job runs player_games_tick). Everyone's answer is kept and shown.
+--  "That's wrong" while waiting → that player fixes the score (pg_correct): it becomes the score, they become
+--  the scorer, answers reset and the 24h restarts, so the others (first scorer included) confirm it.
+--  Only one correction: after that, "that's wrong" goes to DPC (disputed) as before.
 --  Counted → per round, one Personal row per player in `matches` on that player's home board
 --  (Player_ID venue; new players: the scorer's), win = 2 points, loss = 0.
 --  Unrated new players get a starting rating (player_seeds) from the scorer's rating and the margins.
@@ -36,6 +39,8 @@ create table if not exists public.player_games (
   created_at   timestamptz not null default now()
 );
 alter table public.player_games add column if not exists rounds jsonb;
+alter table public.player_games add column if not exists was_rounds jsonb;        -- the score before a player corrected it
+alter table public.player_games add column if not exists corrected_at timestamptz;
 create table if not exists public.player_game_seats (
   game_id bigint not null references public.player_games(id) on delete cascade,
   seat    int not null check (seat between 1 and 4),
@@ -252,7 +257,7 @@ begin
   select * into g from player_games where code = c and status <> 'deleted';
   if g.id is null then raise exception 'This game link doesn''t work any more.'; end if;
   return jsonb_build_object('code', g.code, 'status', g.status, 'date', g.date, 'time', g.time, 'place', g.place,
-    'rounds', g.rounds, 'auto', g.auto, 'scored_at', g.scored_at, 'confirmed_at', g.confirmed_at, 'note', g.note,
+    'rounds', g.rounds, 'was', g.was_rounds, 'corrected_at', g.corrected_at, 'auto', g.auto, 'scored_at', g.scored_at, 'confirmed_at', g.confirmed_at, 'note', g.note,
     'added_by', (select name from player_game_seats where game_id = g.id and phone = g.added_by),
     'scored_by_seat', (select seat from player_game_seats where game_id = g.id and phone = g.scored_by),
     'confirmed_by', (select name from player_game_seats where game_id = g.id and phone = g.confirmed_by),
@@ -326,6 +331,33 @@ begin
   return pg_view(c, k, ph);
 end $$;
 
+-- A player who isn't the scorer fixes a waiting score (same games and teams, new numbers). Once per game.
+create or replace function public.pg_correct(c text, rounds jsonb, note text default null, k text default null, ph text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare g player_games; me int; my_phone text;
+begin
+  select * into g from player_games where code = c for update;
+  if g.status is distinct from 'pending' then raise exception 'This score can''t be changed now. Tap "That''s wrong" and DPC will check it.'; end if;
+  if g.was_rounds is not null then raise exception 'This score was already corrected once. Tap "That''s wrong" and DPC will check it.'; end if;
+  me := pg_who_(g.id, k, ph);
+  if me is null then raise exception 'That number isn''t in this game.'; end if;
+  my_phone := (select phone from player_game_seats where game_id = g.id and seat = me);
+  if my_phone = g.scored_by then raise exception 'You added this score — another player confirms it.'; end if;
+  perform pg_check_rounds_(pg_correct.rounds);
+  if jsonb_array_length(pg_correct.rounds) <> jsonb_array_length(g.rounds) or exists (
+       select 1 from jsonb_array_elements(pg_correct.rounds) with ordinality n(x, i)
+       join jsonb_array_elements(g.rounds) with ordinality o(x, i) using (i)
+       where n.x->'a' <> o.x->'a' or n.x->'b' <> o.x->'b') then
+    raise exception 'Keep the same games and teams — only change the numbers.'; end if;
+  if pg_correct.rounds = g.rounds then raise exception 'That''s the same score. Tap Confirm if it''s right.'; end if;
+  update player_games set was_rounds = g.rounds, rounds = pg_correct.rounds, scored_by = my_phone, scored_at = now(),
+         corrected_at = now(), note = nullif(left(coalesce(pg_correct.note, ''), 200), ''), checked = false where id = g.id;
+  update player_game_seats set answer = null, answered_at = null where game_id = g.id;
+  return pg_view(c, k, ph);
+end $$;
+revoke all on function public.pg_correct(text, jsonb, text, text, text) from public;
+grant execute on function public.pg_correct(text, jsonb, text, text, text) to anon, authenticated;
+
 revoke all on function public.pg_search(text, text), public.pg_create(text, jsonb), public.pg_view(text, text, text),
   public.pg_mine(text), public.pg_join(text, int, text, text, text), public.pg_score(text, jsonb, text, text),
   public.pg_answer(text, boolean, text, text, text) from public;
@@ -339,7 +371,7 @@ language plpgsql stable security definer set search_path = public, extensions as
 begin
   if not admin_ok_(pw) then raise exception 'unauthorized' using errcode = '28000'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'code', g.code, 'status', g.status, 'date', g.date,
-      'rounds', g.rounds, 'auto', g.auto, 'checked', g.checked, 'note', g.note, 'match_ids', g.match_ids, 'created_at', g.created_at,
+      'rounds', g.rounds, 'was', g.was_rounds, 'auto', g.auto, 'checked', g.checked, 'note', g.note, 'match_ids', g.match_ids, 'created_at', g.created_at,
       'added_by', (select name from player_game_seats where game_id = g.id and phone = g.added_by),
       'scored_by', (select name from player_game_seats where game_id = g.id and phone = g.scored_by),
       'confirmed_by', (select name from player_game_seats where game_id = g.id and phone = g.confirmed_by),

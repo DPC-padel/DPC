@@ -71,6 +71,8 @@ select.inp{-webkit-appearance:none;appearance:none;padding-right:30px;background
 .qrx{position:absolute;top:10px;right:12px;border:0;background:none;font-size:1.6rem;line-height:1;color:rgba(0,0,0,.45);cursor:pointer}
 .qrbox{margin:16px auto 14px;width:min(250px,70vw);aspect-ratio:1}.qrbox svg{width:100%;height:100%;display:block}
 .qrs{font-size:.88rem;line-height:1.6;margin-bottom:6px}
+.inp.box.chg{border-color:#c4622d;background:rgba(196,98,45,.08);color:#c4622d}
+.sb.one .sbr{grid-template-columns:minmax(0,1fr) 56px}
 .cta.wa{background:#1f8f4e}.cta.ghost{background:#fff;color:#171513;border:1px solid rgba(0,0,0,.14)}
 .cta:disabled{opacity:.55}
 .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
@@ -271,7 +273,7 @@ async function game(code){
     const aWon = t[0] > t[1] || (t[0] === t[1] && t[2] > t[3]);
     return `<div class="rnd"><span class="tm ${aWon ? "won" : ""}">${esc(team(names, r.a))}</span><span class="s">${r.sets.map(x => x.join("-")).join("  ")}</span><span class="tm ${aWon ? "" : "won"}">${esc(team(names, r.b))}</span></div>`; }).join("");
 
-  const said = s => s.seat === g.scored_by_seat ? `<span class="st">added the score</span>`
+  const said = s => s.seat === g.scored_by_seat ? `<span class="st">${g.was ? "corrected the score" : "added the score"}</span>`
     : s.answer === "yes" ? `<span class="st yes">✓ confirmed</span>` : s.answer === "no" ? `<span class="st no">✗ says it's wrong</span>`
     : g.status === "open" ? `<span class="st">${s.seat === 1 ? "made the game" : "joined"}</span>`
     : !s.has_phone ? `<span class="st">no number — can't confirm</span>` : `<span class="st">not yet</span>`;
@@ -285,6 +287,7 @@ async function game(code){
   // what you can do here
   const phoneField = !KEY && !g.you ? `<label>Your phone number</label><input class="inp" id="gPhone" inputmode="numeric" placeholder="10 digits — to check you played"/>` : "";
   const canAnswer = g.status !== "open" && (g.you ? waitingOnYou(g) : !KEY);
+  const canFix = g.status === "pending" && !g.was; // one correction per game, then DPC decides
   let act = "";
   if (g.status === "open" && empty.length && !g.you) act = `<div class="card"><span class="lbl">Join this game</span>
       ${KEY ? "" : `<input class="inp" id="jName" placeholder="Your name"/><input class="inp" style="margin-top:8px" id="jPhone" inputmode="numeric" placeholder="Your phone"/>`}
@@ -293,7 +296,10 @@ async function game(code){
       <div id="gMsg"></div><button class="cta" id="gScore">Save and send to confirm</button></div>`;
   else if (canAnswer) act = `<div class="card"><span class="lbl">Is this score right?</span>${phoneField}
       <div class="row"><button class="cta" id="gYes">Confirm</button><button class="cta ghost" id="gNo">That's wrong</button></div>
-      <div id="noBox" style="display:none"><label>What's wrong?</label><input class="inp" id="gNote" placeholder="e.g. game 2 was 6-3 to us"/><button class="cta ghost" id="gNoSend">Send</button></div>
+      <div id="noBox" style="display:none">${canFix ? `<span class="lbl">Fix the score</span><div id="fixBox"></div><div class="hint" id="fixSaid"></div>
+        <label>Anything else? (optional)</label><input class="inp" id="gNote" placeholder="e.g. we played a super tie-break"/>
+        <button class="cta" id="gFix">Send correction</button><div class="hint">It becomes the score, and the others confirm it.</div>`
+      : `<label>What's wrong?</label><input class="inp" id="gNote" placeholder="e.g. game 2 was 6-3 to us"/><button class="cta ghost" id="gNoSend">Send</button><div class="hint">DPC will check it.</div>`}</div>
       <div id="gMsg"></div></div>`;
 
   const link = `${SITE}/play/?g=${g.code}`;
@@ -310,6 +316,7 @@ async function game(code){
       <div>
         <div class="card"><span class="chip ${g.status}">${STATUS[g.status]}</span>
           ${rounds ? `<div style="margin-top:8px">${rounds}</div>` : ""}
+          ${g.was ? `<div class="hint" style="margin-top:6px">Corrected by ${esc(names[g.scored_by_seat] || "a player")} · was ${esc(g.was.map(r => r.sets.map(x => x.join("-")).join(" ")).join(" · "))}${g.note ? ` · “${esc(g.note)}”` : ""}</div>` : ""}
           <div class="hint" style="margin-top:10px">${status}</div></div>
         <div class="card"><span class="lbl">Players${g.rounds ? ` · ${yesCount(g)}` : ""}</span>${people}</div>
       </div>
@@ -333,7 +340,33 @@ async function game(code){
   });
   if ($("gScore")) $("gScore").onclick = () => run($("gScore"), async ph => { await rpc("pg_score", { c: code, rounds: readRounds(), k: KEY, ph }); });
   if ($("gYes")) $("gYes").onclick = () => run($("gYes"), async ph => { await rpc("pg_answer", { c: code, ok: true, k: KEY, ph }); sync(); });
-  if ($("gNo")) $("gNo").onclick = () => { $("noBox").style.display = ""; $("gNote").focus(); };
+  if ($("gNo")) $("gNo").onclick = () => { $("noBox").style.display = ""; if (canFix) drawFix(); else $("gNote").focus(); };
+  // The entered score as editable scoreboards: same games and teams, only the numbers change.
+  const FIX = (g.rounds || []).map(r => { const n = g.rounds.length === 1 ? 3 : 1;
+    return Array.from({ length: n }, (_, i) => r.sets[i] ? r.sets[i].map(String) : ["", ""]); });
+  const drawFix = () => {
+    const box = $("fixBox"), cols = g.rounds.length === 1 ? 3 : 1;
+    const nm = t => `<span>${t.map(x => esc(names[x])).join("<br>")}</span>`;
+    box.innerHTML = g.rounds.map((r, gi) => `<div class="sb${cols === 1 ? " one" : ""}" style="margin-top:${gi ? 8 : 0}px">
+      ${cols === 3 ? `<div class="sbr sbh"><span></span><span>Set 1</span><span>Set 2</span><span>Set 3</span></div>` : `<div class="sbr sbh"><span style="text-align:left">Game ${gi + 1}</span><span></span></div>`}
+      ${[0, 1].map(k => `<div class="sbr"><span class="tn"><i class="dot d${k}"></i>${nm(k ? r.b : r.a)}</span>${FIX[gi].map((st, si) => {
+        const was = r.sets[si] ? String(r.sets[si][k]) : "";
+        return `<input class="inp box${st[k] !== was ? " chg" : ""}" inputmode="numeric" maxlength="2" value="${esc(st[k])}" data-fg="${gi}" data-fs="${si}" data-fk="${k}" aria-label="Game ${gi + 1}, set ${si + 1}, team ${k ? "B" : "A"}"/>`; }).join("")}</div>`).join("")}</div>`).join("");
+    box.querySelectorAll("[data-fg]").forEach(i => i.oninput = () => {
+      const gi = +i.dataset.fg, si = +i.dataset.fs, k = +i.dataset.fk, was = g.rounds[gi].sets[si] ? String(g.rounds[gi].sets[si][k]) : "";
+      FIX[gi][si][k] = i.value.trim(); i.classList.toggle("chg", FIX[gi][si][k] !== was); fixSaid(); });
+    fixSaid();
+  };
+  const fixSaid = () => { const ch = FIX.flatMap((r, gi) => r.map((st, si) => { const o = g.rounds[gi].sets[si] || ["", ""];
+      return st[0] !== String(o[0]) || st[1] !== String(o[1]) ? `${g.rounds.length > 1 ? "Game " + (gi + 1) : "Set " + (si + 1)} was ${o[0] === "" ? "not played" : o.join("–")}, now ${st[0] === "" && st[1] === "" ? "not played" : st.join("–")}` : null; })).filter(Boolean);
+    $("fixSaid").innerHTML = ch.length ? `<span style="color:#c4622d">Changed: ${esc(ch.join(" · "))}</span>` : "Change the numbers that are wrong."; };
+  if ($("gFix")) $("gFix").onclick = () => run($("gFix"), async ph => {
+    const rounds = g.rounds.map((r, gi) => ({ a: r.a, b: r.b, sets: FIX[gi].filter(st => st[0] !== "" || st[1] !== "").map((st, si) => {
+      if (!/^\d+$/.test(st[0]) || !/^\d+$/.test(st[1])) throw new Error(`${g.rounds.length > 1 ? "Game " + (gi + 1) : "Set " + (si + 1)}: enter both numbers.`);
+      return [+st[0], +st[1]]; }) }));
+    if (rounds.some(r => !r.sets.length)) throw new Error("Every game needs a score.");
+    await rpc("pg_correct", { c: code, rounds, note: $("gNote").value, k: KEY, ph });
+  });
   if ($("gNoSend")) $("gNoSend").onclick = () => run($("gNoSend"), async ph => { await rpc("pg_answer", { c: code, ok: false, note: $("gNote").value, k: KEY, ph }); });
   if ($("gWa")) $("gWa").onclick = () => {
     const games = (g.rounds || []).map(r => `${team(names, r.a)} ${r.sets.map(x => x.join("-")).join(" ")} ${team(names, r.b)}`).join("\n");
