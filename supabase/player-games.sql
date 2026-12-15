@@ -259,7 +259,8 @@ create or replace function public.pg_view(c text, k text default null, ph text d
 language plpgsql stable security definer set search_path = public as $$
 declare g player_games;
 begin
-  select * into g from player_games where code = c and status <> 'deleted';
+  select * into g from player_games where code = c and status <> 'deleted'
+    and not (status = 'open' and date < (now() at time zone 'Asia/Kolkata')::date - 1);
   if g.id is null then raise exception 'This game link doesn''t work any more.'; end if;
   return jsonb_build_object('code', g.code, 'status', g.status, 'date', g.date, 'time', g.time, 'place', g.place,
     'rounds', g.rounds, 'was', g.was_rounds, 'corrected_at', g.corrected_at, 'auto', g.auto, 'scored_at', g.scored_at, 'confirmed_at', g.confirmed_at, 'note', g.note,
@@ -281,6 +282,7 @@ begin
   if me is null then raise exception 'Please log in again.'; end if;
   return coalesce((select jsonb_agg(pg_view(g.code, k) order by g.created_at desc) from player_games g
     where g.status <> 'deleted' and g.created_at > now() - interval '30 days'
+      and not (g.status = 'open' and g.date < (now() at time zone 'Asia/Kolkata')::date - 1)   -- planned for the 14th: gone after the 15th
       and exists (select 1 from player_game_seats s where s.game_id = g.id and s.phone = me)), '[]'::jsonb);
 end $$;
 
@@ -362,6 +364,34 @@ begin
 end $$;
 revoke all on function public.pg_correct(text, jsonb, text, text, text) from public;
 grant execute on function public.pg_correct(text, jsonb, text, text, text) to anon, authenticated;
+
+-- The player who made a game deletes it, any time before it counts.
+create or replace function public.pg_delete(c text, k text default null, ph text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare g player_games;
+begin
+  select * into g from player_games where code = c and status <> 'deleted' for update;
+  if g.id is null then raise exception 'This game is already gone.'; end if;
+  if pg_who_(g.id, k, ph) is distinct from 1 then raise exception 'Only the player who made this game can delete it.'; end if;
+  if g.status = 'confirmed' then raise exception 'This game already counts on ratings, so it can''t be deleted. Ask DPC.'; end if;
+  update player_games set status = 'deleted' where id = g.id;
+end $$;
+
+-- A player who joined a planned game leaves it; the spot opens up again.
+create or replace function public.pg_leave(c text, k text default null, ph text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare g player_games; me int;
+begin
+  select * into g from player_games where code = c and status <> 'deleted' for update;
+  if g.id is null then raise exception 'This game is already gone.'; end if;
+  me := pg_who_(g.id, k, ph);
+  if me is null then raise exception 'You''re not in this game.'; end if;
+  if me = 1 then raise exception 'You made this game. Delete it instead.'; end if;
+  if g.status <> 'open' then raise exception 'This game is already played, so you can''t leave it.'; end if;
+  delete from player_game_seats where game_id = g.id and seat = me;
+end $$;
+revoke all on function public.pg_delete(text, text, text), public.pg_leave(text, text, text) from public;
+grant execute on function public.pg_delete(text, text, text), public.pg_leave(text, text, text) to anon, authenticated;
 
 revoke all on function public.pg_search(text, text), public.pg_create(text, jsonb), public.pg_view(text, text, text),
   public.pg_mine(text), public.pg_join(text, int, text, text, text), public.pg_score(text, jsonb, text, text),
