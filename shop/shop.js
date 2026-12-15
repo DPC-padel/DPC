@@ -26,7 +26,7 @@ const PAY_LINKS = {
 // Discount codes: % off the quarter zips. A code works only for totals that have a Razorpay link below.
 const CODES = { SEASON1: 10 };
 const CODE_LINKS = {
-  1800: '',   // TODO: Razorpay Payment Page for ₹1,800 (1 quarter zip with SEASON1)
+  1800: 'https://rzp.io/rzp/KbMAnPW',   // 1 quarter zip with SEASON1
 };
 const codeLink = total => CODE_LINKS[total] || '';
 const payLinkFor = (total, code) => code ? codeLink(total) : (PAY_LINKS[total] || PAY_LINK);
