@@ -402,7 +402,7 @@ async function game(code){
       <div id="gMsg"></div></div>`;
 
   const link = `${SITE}/play/?g=${g.code}`;
-  const share = ((g.status === "open" && (!full || g.you === 1)) || (g.status === "pending" && g.you)) ? `<div class="card">
+  const share = ((g.status === "open" && !full) || (g.status === "pending" && g.you)) ? `<div class="card">
       <span class="lbl">${g.status === "open" ? "Invite friends" : "Ask the others to confirm"}</span>
       <label class="check" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:.85rem"><input type="checkbox" id="gInv" checked/> Add a DPC invite for friends not on DPC yet</label>
       <button class="cta wa" id="gWa">Send on WhatsApp</button><button class="cta" style="margin-top:10px" id="gQr">Show QR code</button><button class="cta ghost" style="margin-top:10px" id="gCopy">Copy link</button><div class="hint" style="margin-top:8px">Playing together? Let them scan your phone.</div></div>` : "";
