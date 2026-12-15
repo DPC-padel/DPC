@@ -99,6 +99,14 @@ select.inp{-webkit-appearance:none;appearance:none;padding-right:30px;background
 .empty{color:rgba(0,0,0,.45);font-size:.88rem}
 .acts{display:flex;align-items:center;gap:8px;flex:none}
 .drop{border:1px solid rgba(162,40,28,.3);background:#fff;color:#a2281c;border-radius:100px;padding:5px 11px;font:inherit;font-size:.78rem;font-weight:600;cursor:pointer}
+.er{color:#a2281c;font-size:.78rem;margin-top:5px}
+.inp.bad{border-color:#a2281c;background:#fdecea}
+.cf{margin:auto;border:0;border-radius:18px;padding:22px 20px 18px;width:min(380px,92vw);background:#fff}
+.cf::backdrop{background:rgba(10,10,10,.55)}
+.cf h2{font-size:1.15rem;margin-bottom:8px}
+.cf .r{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(0,0,0,.07);font-size:.88rem}
+.cf .r span:first-child{color:rgba(0,0,0,.5);flex:none}
+.cf .r span:last-child{text-align:right}
 .cta.danger{background:#fff;color:#a2281c;border:1px solid rgba(162,40,28,.35)}
 @media (min-width:900px){
   .wrap{max-width:1040px;padding:32px 32px 80px}
@@ -200,7 +208,7 @@ function readRounds(){
 }
 
 // ── home: add a game + your games ──
-let MODE = "played", PICK = {};
+let MODE = "played", PICK = {}, LVL = false;
 const homeNames = () => ({ 1: "You", 2: first(PICK[2]?.name) || "Player 2", 3: first(PICK[3]?.name) || "Player 3", 4: first(PICK[4]?.name) || "Player 4" });
 function home(){
   if (!KEY) { app.innerHTML = `<h1>Add your game</h1><div class="sub">Log in to add a game you played or plan one with friends.</div><div class="card" style="max-width:520px"><a class="cta" style="margin-top:0" href="/login/">Log in</a></div>`; return; }
@@ -211,13 +219,13 @@ function home(){
       <div class="card">
         <div class="seg" id="modeSeg"><button data-m="played">Played already</button><button data-m="plan">Plan a game</button></div>
         <label>Date</label><input class="inp" type="date" id="fDate" value="${today()}"/>
-        <div class="two planOnly"><div><label>Time</label><input class="inp" id="fTime" placeholder="7 PM"/></div>
-          <div><label>Where</label><input class="inp" id="fPlace" placeholder="Court / club"/></div></div>
-        <div class="planOnly"><label>Level (optional)</label>
-          <div class="lvls" id="fLvl">${LEVELS.map(([n], i) => `<button type="button" class="pchip" data-l="${i}">${n}</button>`).join("")}<button type="button" class="pchip on" data-l="">Any level</button></div>
+        <div class="two planOnly"><div><label>Time</label><input class="inp" id="fTime" placeholder="7 PM"/><div id="eTime"></div></div>
+          <div><label>Where</label><input class="inp" id="fPlace" placeholder="Court / club"/><div id="ePlace"></div></div></div>
+        <div class="planOnly"><label>Level</label>
+          <div class="lvls" id="fLvl">${LEVELS.map(([n], i) => `<button type="button" class="pchip" data-l="${i}">${n}</button>`).join("")}<button type="button" class="pchip" data-l="">Any level</button></div>
           <div class="two" style="grid-template-columns:1fr 1fr"><div><label>Rating from</label><input class="inp" id="fMin" inputmode="decimal" placeholder="2.5"/></div>
             <div><label>to</label><input class="inp" id="fMax" inputmode="decimal" placeholder="3.5"/></div></div>
-          <div class="hint" id="fLvlSaid">Open to every level.</div></div>
+          <div class="hint" id="fLvlSaid">Pick a level, or Any level.</div></div>
         <label>Players</label>
         <div class="picked me"><span>You</span></div>
         ${[2,3,4].map(s => `<div id="seat${s}" style="margin-top:8px"></div>`).join("")}
@@ -229,12 +237,16 @@ function home(){
       <div class="card"><span class="lbl">Your games</span><div id="mine" class="glist"><div class="empty">Loading…</div></div></div>
     </div>`;
   [2,3,4].forEach(seatField);
+  LVL = false; // a level must be picked (Any level counts)
   const lvlSaid = () => { const t = levelText($("fMin").value, $("fMax").value), lo = num($("fMin").value), hi = num($("fMax").value);
-    document.querySelectorAll("#fLvl button").forEach(b => b.classList.toggle("on", b.dataset.l === "" ? !t : !!t && LEVELS[b.dataset.l][1] === lo && LEVELS[b.dataset.l][2] === hi));
-    $("fLvlSaid").textContent = t ? `${t[0]} · ${t[1]}` : "Open to every level."; };
-  document.querySelectorAll("#fLvl button").forEach(b => b.onclick = () => { const L = LEVELS[b.dataset.l] || [, null, null];
+    if (t) LVL = true;
+    document.querySelectorAll("#fLvl button").forEach(b => b.classList.toggle("on", b.dataset.l === "" ? LVL && !t : !!t && LEVELS[b.dataset.l][1] === lo && LEVELS[b.dataset.l][2] === hi));
+    $("fLvlSaid").textContent = t ? `${t[0]} · ${t[1]}` : LVL ? "Open to every level." : "Pick a level, or Any level.";
+    $("fLvlSaid").classList.toggle("er", !LVL && $("fLvlSaid").classList.contains("er")); };
+  document.querySelectorAll("#fLvl button").forEach(b => b.onclick = () => { const L = LEVELS[b.dataset.l] || [, null, null]; LVL = true;
     $("fMin").value = L[1] != null ? L[1].toFixed(1) : ""; $("fMax").value = L[2] != null ? L[2].toFixed(1) : ""; lvlSaid(); });
   $("fMin").oninput = $("fMax").oninput = lvlSaid;
+  ["fTime", "fPlace"].forEach(id => $(id).addEventListener("input", () => { $(id).classList.remove("bad"); $("e" + id.slice(1)).innerHTML = ""; }));
   const setMode = m => { MODE = m;
     document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
     document.querySelectorAll(".planOnly").forEach(e => e.style.display = m === "plan" ? "" : "none");
@@ -269,18 +281,52 @@ function seatField(s){
     }, 250); };
   phone.oninput = () => { if (PICK[s]) PICK[s].phone = phone.value; };
 }
+// "Are you sure?" with a summary, before anything goes live. Resolves true on the main button.
+function confirmBox(title, rows, ok, note){
+  return new Promise(done => {
+    const d = document.createElement("dialog"); d.className = "cf";
+    d.innerHTML = `<h2>${esc(title)}</h2>${rows.map(([k, v]) => `<div class="r"><span>${esc(k)}</span><span>${v}</span></div>`).join("")}
+      ${note ? `<div class="hint">${esc(note)}</div>` : ""}<button class="cta" data-ok>${esc(ok)}</button><button class="cta ghost" style="margin-top:8px" data-no>Go back and edit</button>`;
+    document.body.appendChild(d); d.showModal();
+    const end = v => { d.close(); d.remove(); done(v); };
+    d.querySelector("[data-ok]").onclick = () => end(true); d.querySelector("[data-no]").onclick = () => end(false);
+    d.oncancel = e => { e.preventDefault(); end(false); }; d.onclick = e => { if (e.target === d) end(false); };
+  });
+}
 async function create(){
   const btn = $("fGo"), label = btn.textContent;
   try {
+    $("fMsg").innerHTML = "";
     const seats = [2,3,4].filter(s => PICK[s]?.name).map(s => ({ seat: s, name: PICK[s].name, member: !!PICK[s].member, phone: PICK[s].member ? null : (PICK[s].phone || "").replace(/\D/g, "") || null }));
     seats.forEach(x => { if (x.phone && x.phone.length < 10) throw new Error(`Check ${x.name}'s phone number, or leave it empty.`); });
     const g = { date: $("fDate").value, seats };
-    if (MODE === "played") { if (seats.length < 3) throw new Error("Add all 4 players."); g.rounds = readRounds(); }
-    else { g.time = $("fTime").value.trim(); g.place = $("fPlace").value.trim();
+    if (!g.date) throw new Error("Pick a date.");
+    const full = n => n === 1 ? "You" : PICK[n]?.name || "Open spot";
+    let ok;
+    if (MODE === "played") { if (seats.length < 3) throw new Error("Add all 4 players."); g.rounds = readRounds();
+      const nm = { 1: "You", 2: PICK[2].name, 3: PICK[3].name, 4: PICK[4].name };
+      ok = await confirmBox("Save this score?", [["Date", esc(fmtDate(g.date))],
+        ...(g.rounds.length === 1 ? [["Team A", esc(team(nm, g.rounds[0].a))], ["Team B", esc(team(nm, g.rounds[0].b))], ["Score", `<b>${g.rounds[0].sets.map(x => x.join("–")).join(", ")}</b>`]]
+          : g.rounds.map((r, i) => [`Game ${i + 1}`, `${esc(team(nm, r.a))} <b>${r.sets.map(x => x.join("–")).join(" ")}</b> ${esc(team(nm, r.b))}`]))],
+        "Save and send to confirm", "The others get a link to confirm it.");
+    } else {
+      g.time = $("fTime").value.trim(); g.place = $("fPlace").value.trim();
+      const bad = [];
+      if (!g.time) { $("fTime").classList.add("bad"); $("eTime").innerHTML = `<div class="er">Add a time</div>`; bad.push("fTime"); }
+      if (!g.place) { $("fPlace").classList.add("bad"); $("ePlace").innerHTML = `<div class="er">Add where you're playing</div>`; bad.push("fPlace"); }
+      if (!LVL) { $("fLvlSaid").classList.add("er"); bad.push("fLvl"); }
+      if (bad.length) { $(bad[0]).scrollIntoView({ block: "center", behavior: "smooth" }); throw new Error("Fill in the missing details."); }
       const lo = num($("fMin").value.trim()), hi = num($("fMax").value.trim());
       if ([lo, hi].some(x => x != null && !(x >= 1 && x <= 7))) throw new Error("Ratings go from 1 to 7.");
       if (lo != null && hi != null && lo > hi) throw new Error("The rating range is the wrong way round.");
-      g.rmin = lo; g.rmax = hi; }
+      g.rmin = lo; g.rmax = hi;
+      const lv = levelText(lo, hi), open = 3 - seats.length;
+      ok = await confirmBox("Create this game?", [["When", esc(`${fmtDate(g.date)} · ${g.time}`)], ["Where", esc(g.place)],
+        ["Level", esc(lv ? `${lv[0]} · ${lv[1]}` : "Any level")],
+        ["Players", esc([1, 2, 3, 4].map(full).filter(x => x !== "Open spot").join(", ") + (open ? ` + ${open} open spot${open > 1 ? "s" : ""}` : ""))]],
+        "Create game", "Anyone with the link can join.");
+    }
+    if (!ok) return;
     btn.disabled = true; btn.textContent = "Saving…";
     const code = await rpc("pg_create", { k: KEY, g });
     location.href = `?g=${code}&new=1`;
