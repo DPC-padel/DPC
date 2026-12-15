@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="shop.css?v=17">
+<link rel="stylesheet" href="shop.css?v=18">
 </head>
 <body>
 <header>
@@ -22,18 +22,20 @@
 
 <main class="wrap" id="main"></main>
 
-<script src="shop.js?v=19"></script>
+<script src="shop.js?v=20"></script>
 <script>
 const $ = id => document.getElementById(id);
 const main = $('main');
 
+let CODE = '';   // applied discount code
 function totals(method) {
   const sub = Bag.subtotal();
+  const off = CODE ? Math.round(sub * CODES[CODE] / 100) : 0;
   const ship = method === 'courier' && sub < SHIPPING.freeOver ? SHIPPING.courier : 0;
-  const total = sub + ship;
+  const total = sub - off + ship;
   // GST on clothing: 5% up to ₹2,500 a piece, 18% above; delivery follows the goods' rate.
-  const gst = Math.round(Bag.lines().reduce((g, l) => { const r = l.p.price > 2500 ? 18 : 5; return g + (l.total + ship * l.total / (sub || 1)) * r / (100 + r); }, 0));
-  return { sub, ship, total, gst };
+  const gst = Math.round(Bag.lines().reduce((g, l) => { const r = l.p.price > 2500 ? 18 : 5; return g + (l.total * (sub - off) / (sub || 1) + ship * l.total / (sub || 1)) * r / (100 + r); }, 0));
+  return { sub, off, ship, total, gst };
 }
 function summaryHTML(lines, t, editable) {
   return `<div class="summary"><h2 class="serif">Order summary</h2>
@@ -43,6 +45,7 @@ function summaryHTML(lines, t, editable) {
     <div class="line free"><div class="thumb gift" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8S10.5 4 8 4a2 2 0 0 0 0 4h4zm0 0s1.5-4 4-4a2 2 0 0 1 0 4h-4z"/></svg></div><div class="lmeta"><p class="lname">${FREEBIE}</p><p class="lsub">Free with every quarter zip · Qty ${lines.reduce((a, l) => a + l.qty, 0)}</p></div><div class="lprice">Free</div></div>
     ${editable ? '<p style="margin-top:10px;font-size:13px"><a href="index.html#bag" style="text-decoration:underline">Change size or quantity</a></p>' : ''}
     <div class="sum"><div><span>Subtotal</span><span>${rupees(t.sub)}</span></div>
+      ${t.off ? `<div class="disc"><span>Discount · ${esc(CODE)}</span><span>−${rupees(t.off)}</span></div>` : ''}
       <div><span>Delivery</span><span id="shipVal">${t.ship ? rupees(t.ship) : 'Free'}</span></div>
       <div class="tot"><span>Total <small>incl. ${rupees(t.gst)} GST</small></span><span id="totVal">${rupees(t.total)}</span></div></div></div>`;
 }
@@ -85,6 +88,7 @@ function renderCheckout() {
 
   <div>
     <div id="sumBox"></div>
+    <div class="codebox" id="codeBox"></div>
     <div class="pay">
       <button class="btn-dark" id="payBtn" form="form"></button>
       <p class="msg" id="payMsg" role="alert" style="text-align:center"></p>
@@ -105,6 +109,23 @@ function renderCheckout() {
     $('eta').textContent = /^[1-9]\d{5}$/.test(pin) ? (pin.startsWith('11') ? 'Delhi PIN: delivered the same day.' : 'Delivered in 5 business days.') : '';
     ['line1', 'city', 'pin'].forEach(id => $(id).required = method() === 'courier');
   };
+  const codeUI = () => {
+    const box = $('codeBox');
+    if (CODE) { box.innerHTML = `<p class="code-on"><span><b>${esc(CODE)}</b> applied · ${CODES[CODE]}% off</span><button type="button" id="codeRm">Remove</button></p>`;
+      $('codeRm').onclick = () => { CODE = ''; codeUI(); refresh(); }; return; }
+    box.innerHTML = `<label for="code">Discount code</label><div class="code-row"><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter code"><button type="button" id="codeGo">Apply</button></div><p class="code-err" id="codeErr" role="alert"></p>`;
+    const go = () => {
+      const c = $('code').value.trim().toUpperCase(), err = $('codeErr');
+      if (!c) { err.textContent = 'Enter a code.'; return; }
+      if (!CODES[c]) { err.textContent = "This code doesn't work. Check the spelling."; return; }
+      const sub = Bag.subtotal(), total = sub - Math.round(sub * CODES[c] / 100);
+      if (!codeLink(total)) { err.textContent = codeLink(Math.round(PRODUCTS[0].price * (100 - CODES[c]) / 100)) ? `${c} works on 1 quarter zip per order.` : `${c} isn't live yet. Try again soon.`; return; }
+      CODE = c; codeUI(); refresh();
+    };
+    $('codeGo').onclick = go;
+    $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  };
+  codeUI();
   form.addEventListener('change', refresh);
   $('pin').addEventListener('input', refresh);
   form.addEventListener('input', e => { const f = e.target.closest('.f'); if (f && e.target.checkValidity()) f.classList.remove('bad'); });
@@ -132,7 +153,7 @@ async function saveAndPay(form, t) {
   const courier = form.elements.ship.value === 'courier';
   const row = {
     ref, name: $('name').value.trim(), phone: $('phone').value.replace(/\D/g, '').slice(-10), email: $('email').value.trim(),
-    items: lines.map(l => ({ id: l.id, name: l.p.name, size: l.size, qty: l.qty, price: l.p.price })),
+    items: lines.map(l => ({ id: l.id, name: l.p.name, size: l.size, qty: l.qty, price: l.p.price, ...(CODE ? { code: CODE, off: CODES[CODE] } : {}) })),
     delivery: courier ? 'delivery' : 'pickup',
     address: courier ? `${$('line1').value.trim()}, ${$('city').value.trim()}` : '',
     pin: courier ? $('pin').value.trim() : '', total: t.total,
@@ -147,7 +168,7 @@ async function saveAndPay(form, t) {
   if (!saved) window.DPC?.report?.('Shop: merch order not saved', new Error(ref));
   try { localStorage.setItem('dpcShopLastOrder', JSON.stringify(row)); } catch (e) {}
   btn.innerHTML = '<span class="spin"></span> Taking you to Razorpay';
-  location.href = payLinkFor(t.total);
+  location.href = payLinkFor(t.total, CODE);
 }
 
 const SB = { url: 'https://zruqzybdpniofxbcwuat.supabase.co', key: 'sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy' };

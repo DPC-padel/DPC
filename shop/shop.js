@@ -23,7 +23,13 @@ const PAY_LINKS = {
   8000: 'https://rzp.io/rzp/dyb7JTIH',
   10000: 'https://rzp.io/rzp/1FmVe76w',
 };
-const payLinkFor = total => PAY_LINKS[total] || PAY_LINK;
+// Discount codes: % off the quarter zips. A code works only for totals that have a Razorpay link below.
+const CODES = { SEASON1: 10 };
+const CODE_LINKS = {
+  1800: '',   // TODO: Razorpay Payment Page for ₹1,800 (1 quarter zip with SEASON1)
+};
+const codeLink = total => CODE_LINKS[total] || '';
+const payLinkFor = (total, code) => code ? codeLink(total) : (PAY_LINKS[total] || PAY_LINK);
 const MAX_PER_ORDER = 5;   // quarter zips per order (the links stop at ₹10,000)
 const rupees = n => '₹' + n.toLocaleString('en-IN');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

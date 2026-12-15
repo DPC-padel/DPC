@@ -300,3 +300,16 @@ a.add[aria-disabled="true"]{opacity:.5;cursor:default}
 .sizes button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .pick{list-style:none;display:grid;gap:6px;margin-top:10px;font-size:16px}
 @media (max-width:480px){.sizes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.sizes button{min-width:0;padding:0 2px}.sizes button small{font-size:9px;white-space:nowrap}}
+
+/* discount code */
+.codebox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 20px;margin-top:12px}
+.codebox label{display:block;font-size:13px;font-weight:500;margin-bottom:6px}
+.code-row{display:flex;gap:8px}
+.code-row input{flex:1;min-width:0;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font:inherit;text-transform:uppercase;letter-spacing:.04em;outline:0}
+.code-row input:focus{border-color:var(--ink)}
+.code-row button{min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.code-err{font-size:12px;color:#b8423a;margin-top:6px}
+.code-err:empty{display:none}
+.code-on{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#2f6b3a}
+.code-on button{background:none;border:0;font:inherit;font-size:13px;color:var(--ink-2);text-decoration:underline;cursor:pointer}
+.sum .disc{color:#2f6b3a}

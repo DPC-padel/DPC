@@ -78,7 +78,8 @@ function handlePayment_(paymentId, entity) {
 
     // 2. only quarter zip payments: the amount must be a merch total AND match a recent website order.
     //    Anything else (game fees, other payments) is ignored: no invoice, no email, no log.
-    const merchAmount = paid > 0 && paid <= PRODUCT.price * 5 && paid % PRODUCT.price === 0;
+    // full price, or 10% off with the SEASON1 code
+    const merchAmount = paid > 0 && [PRODUCT.price, PRODUCT.price * 0.9].some(u => paid <= u * 5 && paid % u === 0);
     if (!merchAmount) return;
     const order = findOrder_(phone, email);
     if (!order) {
@@ -164,7 +165,7 @@ function markPaid_(id, paymentId, invoiceNo) {
 function money_(n) { return '\u20b9' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function invoicePdf_(inv) {
   const rate = PRODUCT.gstRate / 100;
-  const unitTaxable = PRODUCT.price / (1 + rate);
+  const unitTaxable = inv.paid / (inv.qty || 1) / (1 + rate);   // from what was paid, so discount codes show right
   const rows = inv.items.map((i, k) => {
     const taxable = unitTaxable * i.qty;
     return `<tr><td>${k + 1}</td><td>${PRODUCT.name}${i.size && i.size !== '\u2014' ? ' \u2013 ' + i.size : ''}</td><td class="c">${PRODUCT.hsn}</td><td class="c">${i.qty}</td><td class="r">${money_(unitTaxable)}</td><td class="r">${money_(taxable)}</td></tr>`;
