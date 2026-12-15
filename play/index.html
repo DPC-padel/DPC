@@ -440,7 +440,15 @@ async function game(code){
     if (!KEY && ph.length < 10) throw new Error("Enter your 10-digit number.");
     await rpc("pg_join", { c: code, seat_no: empty[0], nm: KEY ? null : $("jName").value, ph, k: KEY }); remember(ph);
   });
-  if ($("gScore")) $("gScore").onclick = () => run($("gScore"), async ph => { await rpc("pg_score", { c: code, rounds: readRounds(), k: KEY, ph }); });
+  if ($("gScore")) $("gScore").onclick = async () => {
+    let rounds; try { rounds = readRounds(); } catch (e) { msg("gMsg", false, e.message); return; }
+    const nm = { 1: seat(1).name, 2: seat(2).name, 3: seat(3).name, 4: seat(4).name };
+    const ok = await confirmBox("Save this score?", [["Date", esc(fmtDate(g.date))],
+      ...(rounds.length === 1 ? [["Team A", esc(team(nm, rounds[0].a))], ["Team B", esc(team(nm, rounds[0].b))], ["Score", `<b>${rounds[0].sets.map(x => x.join("–")).join(", ")}</b>`]]
+        : rounds.map((r, i) => [`Game ${i + 1}`, `${esc(team(nm, r.a))} <b>${r.sets.map(x => x.join("–")).join(" ")}</b> ${esc(team(nm, r.b))}`]))],
+      "Save and send to confirm", "The others get a link to confirm it.");
+    if (ok) run($("gScore"), async ph => { await rpc("pg_score", { c: code, rounds, k: KEY, ph }); });
+  };
   if ($("gYes")) $("gYes").onclick = () => run($("gYes"), async ph => { await rpc("pg_answer", { c: code, ok: true, k: KEY, ph }); sync(); });
   if ($("gNo")) $("gNo").onclick = () => { $("noBox").style.display = ""; if (canFix) drawFix(); else $("gNote").focus(); };
   // The entered score as editable scoreboards: same games and teams, only the numbers change.
