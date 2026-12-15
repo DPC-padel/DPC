@@ -76,3 +76,13 @@ export async function report() {
   process.exitCode = fail ? 1 : 0;
   return { pass, fail };
 }
+
+/** Pull one-line `const name = ...;` definitions (arrow functions, constants) out of a source file. */
+export function extractConsts(file, names) {
+  const src = readFileSync(ROOT + file, "utf8");
+  return names.map(name => {
+    const m = src.match(new RegExp(`^\\s*const\\s+${name}\\s*=.*$`, "m"));
+    if (!m) throw new Error(`extractConsts: ${name} not found in ${file}`);
+    return m[0].trim();
+  }).join("\n") + "\n";
+}

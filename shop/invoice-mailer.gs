@@ -61,6 +61,10 @@ function doPost(e) {
   }
 }
 function out_(t) { return ContentService.createTextOutput(t); }
+// A quarter zip total: 1 to 5 at full price, or at 10% off with the SEASON1 code.
+function merchAmount_(paid) {
+  return paid > 0 && [PRODUCT.price, PRODUCT.price * 0.9].some(function (u) { return paid <= u * 5 && paid % u === 0; });
+}
 
 function handlePayment_(paymentId, entity) {
   const lock = LockService.getScriptLock();
@@ -78,9 +82,7 @@ function handlePayment_(paymentId, entity) {
 
     // 2. only quarter zip payments: the amount must be a merch total AND match a recent website order.
     //    Anything else (game fees, other payments) is ignored: no invoice, no email, no log.
-    // full price, or 10% off with the SEASON1 code
-    const merchAmount = paid > 0 && [PRODUCT.price, PRODUCT.price * 0.9].some(u => paid <= u * 5 && paid % u === 0);
-    if (!merchAmount) return;
+    if (!merchAmount_(paid)) return;
     const order = findOrder_(phone, email);
     if (!order) {
       MailApp.sendEmail(SELLER.email, `DPL merch: check payment ${paymentId}`,

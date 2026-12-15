@@ -174,39 +174,53 @@ suite("Leaderboard · failures are reported");
 
 test("every board reports a failed load", () => {
   const js = readFileSync(ROOT + "leaderboard/script.js", "utf8");
-  for (const b of ["First Serve", "Break Point", "Match Point", "Noida", "Girls"])
+  for (const b of ["First Serve", "Match Point", "Noida", "Girls"])
     ok(js.includes(`window.DPC?.report("Leaderboard: ${b}"`), `${b} failures aren't reported`);
+  // Break Point and Net Positive share loadVenuePage, which reports with the board's label.
+  ok(js.includes('window.DPC?.report("Leaderboard: " + label') || js.includes("window.DPC?.report(`Leaderboard: ${label}`"), "shared venue page doesn't report failures");
+  for (const b of ["Break Point", "Net Positive"]) ok(js.includes(`"${b}")`) && js.includes("loadVenuePage(isManualRefresh"), `${b} doesn't use the shared loader`);
 });
 
-const B = loadFns("leaderboard/ratings-api.gs", ["fieldBonus_"], "var BONUS_PER_PLACE = 0.01, BONUS_MIN_FIELD = 4;");
+// The rule's numbers come from the script itself, so these tests follow a deliberate change to them.
+const gs = readFileSync(ROOT + "leaderboard/ratings-api.gs", "utf8");
+const K = gs.match(/^const BONUS_PER_PLACE = .*$/m)[0];
+const B = loadFns("leaderboard/ratings-api.gs", ["fieldBonus_"], K.replace(/^const /, "var "));
+const C = new Function(K + "; return { BONUS_PER_PLACE, PENALTY_PER_PLACE, MATCH_CAP, BONUS_MIN_FIELD };")();
 const fld = (...rs) => rs.map(([phone, rating, rank]) => ({ phone, rating, rank }));
+const by = list => Object.fromEntries(list.map(x => [x.phone, x]));
 const near = (a, b) => Math.abs(a - b) < 1e-9;
+const capped = x => Math.round(Math.max(-C.MATCH_CAP, Math.min(C.MATCH_CAP, x)) * 1000) / 1000;
 
 suite("Ratings API · beat-the-field bonus");
 
-test("finishing above your seed earns 0.01 per place; at or below earns nothing", () => {
+test("above your seed gains per place, at your seed nothing, below it loses (within the match cap)", () => {
   // seeds by rating: a1 b2 c3 d4 e5 f6 g7 h8
-  const got = B.fieldBonus_(fld(["a", 3.1, 1], ["b", 2.9, 2], ["c", 2.8, 4], ["d", 2.7, 5],
-                               ["e", 2.6, 6], ["f", 2.5, 8], ["g", 2.4, 3], ["h", 2.2, 7]));
-  ok(near(got.g, 0.04), "seed 7 finishing 3rd → +0.04, got " + got.g);
-  ok(near(got.h, 0.01), "seed 8 finishing 7th → +0.01");
-  eq(Object.keys(got).sort(), ["g", "h"]);
+  const got = by(B.fieldBonus_(fld(["a", 3.1, 1], ["b", 2.9, 2], ["c", 2.8, 4], ["d", 2.7, 5],
+                                   ["e", 2.6, 6], ["f", 2.5, 8], ["g", 2.4, 3], ["h", 2.2, 7])));
+  eq([got.g.seed, got.g.finish], [7, 3]);
+  ok(near(got.g.change, capped(4 * C.BONUS_PER_PLACE)), "seed 7 finishing 3rd, got " + got.g.change);
+  ok(near(got.h.change, capped(C.BONUS_PER_PLACE)), "seed 8 finishing 7th");
+  eq([got.a.change, got.b.change], [0, 0]);
+  ok(near(got.c.change, capped(-C.PENALTY_PER_PLACE)), "seed 3 finishing 4th, got " + got.c.change);
+  ok(near(got.f.change, capped(-2 * C.PENALTY_PER_PLACE)), "seed 6 finishing 8th");
+  for (const x of Object.values(got)) ok(Math.abs(x.change) <= C.MATCH_CAP + 1e-9, "over the match cap");
 });
 
 test("unrated players and no-shows are left out of seed and finish", () => {
   // x is unrated and finishes 1st; z is a no-show. Among the rated four, d (seed 4) finishes 1st.
-  const got = B.fieldBonus_(fld(["x", null, 1], ["a", 3.0, 3], ["b", 2.8, 4], ["c", 2.6, 5], ["d", 2.4, 2], ["z", 2.9, "NS"]));
-  ok(near(got.d, 0.03), "seed 4 finishing 1st of the rated → +0.03, got " + got.d);
+  const got = by(B.fieldBonus_(fld(["x", null, 1], ["a", 3.0, 3], ["b", 2.8, 4], ["c", 2.6, 5], ["d", 2.4, 2], ["z", 2.9, "NS"])));
+  eq([got.d.seed, got.d.finish], [4, 1]);
+  ok(near(got.d.change, capped(3 * C.BONUS_PER_PLACE)), "seed 4 finishing 1st of the rated, got " + got.d.change);
   ok(!("x" in got) && !("z" in got));
 });
 
-test("equal ratings share the higher seed, so no bonus between them", () => {
+test("equal ratings share the top seed, so finishing order among them is never a gain", () => {
   const got = B.fieldBonus_(fld(["a", 2.5, 2], ["b", 2.5, 1], ["c", 2.5, 3], ["d", 2.5, 4]));
-  eq(got, {});
+  ok(got.every(x => x.seed === 1 && x.change <= 0));
 });
 
-test("fewer than 4 rated players gives no bonus", () => {
-  eq(B.fieldBonus_(fld(["a", 3, 3], ["b", 2.5, 2], ["c", 2, 1], ["x", "", 4])), {});
+test(`fewer than BONUS_MIN_FIELD rated players gives no bonus`, () => {
+  eq(B.fieldBonus_(fld(["a", 3, 3], ["b", 2.5, 2], ["c", 2, 1], ["x", "", 4])), []);
 });
 
 suite("Public boards carry no phone numbers");

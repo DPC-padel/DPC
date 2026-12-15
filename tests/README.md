@@ -9,6 +9,7 @@ Zero dependencies. Two parts:
 node tests/run.mjs                        # all unit tests
 node tests/run.mjs ./games.test.mjs       # one suite
 node tests/run.mjs ./americano.test.mjs   # scheduler (parked)
+python3 -m unittest ratings/test_engine.py   # ratings for games players add (Python)
 node tests/health.mjs                     # live health check — writes to the live sheets, see below
 ```
 
@@ -24,6 +25,8 @@ node tests/health.mjs                     # live health check — writes to the 
 | `coaching.test.mjs` | per-type pricing, slot capacity, live-not-demo, times and request ids, failures reported |
 | `leaderboard.test.mjs` | Girls board, qualification gate, ties, sheet → board rows, failures reported; Ratings API beat-the-field bonus |
 | `founder.test.mjs` | date parsing, weeks, match de-dupe, activity and money per period |
+| `play.test.mjs` | Add your game: level bands, reading the score, who can delete / leave, confirming, page ↔ SQL contract (every function exists and is granted, expiry rule), popups, logo, Games page banner |
+| `shop.test.mjs` | SEASON1: totals and GST, payment links (a code never falls back to full price), which payments get an invoice, invoice priced from what was paid |
 | `americano.test.mjs` | scheduler: partners, opponents, fairness, edge cases (parked) |
 
 ## Health check
