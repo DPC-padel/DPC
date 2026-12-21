@@ -393,6 +393,7 @@
   .sd-ev + .sd-ev { border-top: 1px solid var(--border-soft); }
   .sd-ev h4 { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: rgba(0,0,0,.5); margin: 0 0 14px; text-align: left; }
   .sd-imgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .sd-imgs:has(> :nth-child(4)) { grid-template-columns: repeat(4, 1fr); }
   .sd-imgs a { display: block; border-radius: 10px; overflow: hidden; background: #eee; }
   .sd-imgs img { width: 100%; display: block; aspect-ratio: 1078/1350; object-fit: cover; }
   .sd-imgs small { display: block; font-size: 11px; color: rgba(0,0,0,.5); margin-top: 6px; text-align: left; }
@@ -413,7 +414,7 @@
     .sun-row b { grid-column: 1; }
     .sun-row .w { grid-column: 1; flex-direction: column; font-size: 12px; }
     .sun-row i { grid-column: 2; grid-row: 1 / span 2; }
-    .sd-imgs { grid-template-columns: 1fr 1fr; }
+    .sd-imgs, .sd-imgs:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
     .sd-ev { padding: 18px; }
   }
   #dpl { background: var(--bg); text-align: center; padding: 112px 40px; }
@@ -747,8 +748,11 @@ video::-webkit-media-controls-fullscreen-button {
 </section>
 <script>
 (function(){
-  // Newest first. img: files in /img/sundays/<img>-1 (winners), -2 (runners-up), -t (points table).
+  // Newest first. img: files in /img/sundays/<img>-1 (winners), -2 (runners-up), -t (points table), -p (match photos, when photos: true).
   var SUNDAYS = [
+    { date: "2026-12-20", events: [
+      { name: "Break Point #8", win: "Ananmaya & Aryamaan", ru: "Shrey & Eric", img: "2026-12-20-bp", photos: true },
+      { name: "First Serve #7", win: "Priyanshu & Aditya", ru: "Maheep & Harrdev", img: "2026-12-20-fs", photos: true } ] },
     { date: "2026-10-25", events: [
       { name: "Break Point #7", win: "Ranbir & Ahaan", ru: "Prabh & Shaurya", img: "2026-10-25-bp" },
       { name: "First Serve #6", win: "Adhiraj & Krishiv", ru: "Abhinav & Uday", img: "2026-10-25-fs" } ] },
@@ -795,6 +799,7 @@ video::-webkit-media-controls-fullscreen-button {
     document.getElementById("sdTitle").textContent = "DPC Sunday · " + long(s.date);
     document.getElementById("sdBody").innerHTML = s.events.map(function (e) {
       var tiles = [[1, "Winners · " + e.win], [2, "Runners-up · " + e.ru]];
+      if (e.photos) tiles.push(["p", "On court"]);
       if (!e.noTable) tiles.push(["t", "Points table"]);
       return '<div class="sd-ev"><h4>' + esc(e.name) + '</h4><div class="sd-imgs">' + tiles.map(function (t) {
         return '<div><a href="' + src(e, t[0]) + '" target="_blank" rel="noopener"><img src="' + src(e, t[0]) + '" alt="' + esc(e.name + " — " + t[1]) + '" loading="lazy"></a><small>' + esc(t[1]) + "</small></div>";
