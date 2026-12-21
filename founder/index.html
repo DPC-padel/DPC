@@ -214,6 +214,7 @@ select.inp{cursor:pointer;}
 .rtbl .inp.nm.warn{border-color:#d9a400;background:#fff8e1;}
 .rtbl .hint{font-size:.66rem;color:var(--muted2);padding:2px 2px 6px;}
 .rtbl .inp.tt{text-align:center;padding:0 4px;}
+.ttbl th:nth-child(1){width:78px;} .ttbl th:nth-child(2),.ttbl th:nth-child(4){width:auto;} .ttbl th:nth-child(3){width:64px;} .ttbl .inp.nm+.inp.nm,.ttbl .hint+.inp.nm{margin-top:4px;}
 .rfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap;}
 .rfoot .cta{width:auto;padding:0 26px;}
 .rnote{font-size:.76rem;color:var(--muted2);}
@@ -446,6 +447,18 @@ select.inp{cursor:pointer;}
          </div>
          <div id="rMsg"></div>
          <div id="rTable"></div>
+       </div>
+       <div class="gcard">
+         <h2>Add tournament result</h2>
+         <div class="gs">One line per game: team, score, team. A line saying Group, Semi or Final starts that stage.</div>
+         <textarea class="inp" id="tPaste" rows="8" style="height:auto;padding:12px 14px;font-size:.88rem;line-height:1.5;margin-bottom:10px" placeholder="Group&#10;Arjun &amp; Sarvanan 5-6 Priyanshu &amp; Aditya&#10;Semi&#10;Maheep &amp; Harrdev 6-2 Jaskaran &amp; Mukul&#10;Final&#10;Maheep &amp; Harrdev 6-8 Priyanshu &amp; Aditya"></textarea>
+         <div class="fgrid">
+           <div class="fld"><label>Venue</label><select class="inp" id="tVenue"><option value="BP">Break Point</option><option value="FS">First Serve</option><option value="NP">Net Positive</option></select></div>
+           <div class="fld"><label>Date</label><input class="inp" id="tDate" type="date"/></div>
+         </div>
+         <button type="button" class="cta" id="tRead" style="width:auto;padding:0 26px;margin-bottom:14px">Read</button>
+         <div id="tMsg"></div>
+         <div id="tTable"></div>
        </div>
        <div class="gcard">
          <h2>Player-added games</h2>
@@ -1404,6 +1417,75 @@ async function saveResults(){
     R_ROWS = []; renderResults(); loadRecent();
     fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {});
   } catch (e) { window.DPC?.report("Founder: save results", e); gMsg("rMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
+}
+// ── results: tournament from pasted lines → check table → Supabase matches (4 rows a game) ──
+let T_GAMES = [];
+const STAGES = ["Group", "Semi", "Final"];
+// "Group" / "Semis" / "Final:" alone on a line sets the stage; "A & B 6-3 C & D" (vs optional) is a game.
+function readTournament(text){
+  let stage = "Group"; const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    let l = raw.trim().replace(/^\d{1,2}[:.]\d{2}\s*/, ""); if (!l) continue;
+    const st = l.match(/^(group|semi|final)(?:s|[- ]*finals?| stage)?\s*(?::\s*(.*))?$/i);
+    if (st) { stage = STAGES.find(s => s.toLowerCase() === st[1].toLowerCase()); l = st[2] || ""; if (!l) continue; }
+    const T = "(.+?)\\s*(?:&|\\/|\\band\\b)\\s*(.+?)", S = "(\\d+)\\s*[-–:]\\s*(\\d+)";
+    let g = l.replace(/\bvs\.?\b/i, " ").match(new RegExp(`^${T}\\s+${S}\\s+${T}$`, "i"));
+    const e = !g && l.match(new RegExp(`^${T}\\s+vs\\.?\\s+${T}\\s+${S}$`, "i"));   // "A & B vs C & D 6-3"
+    if (e) g = [e[0], e[1], e[2], e[5], e[6], e[3], e[4]];
+    if (!g) continue;
+    const nm = s => { const c = candidates(s); return c.length === 1 ? c[0].name : s.trim(); };
+    out.push({ stage, a: [nm(g[1]), nm(g[2])], b: [nm(g[5]), nm(g[6])], sa: +g[3], sb: +g[4] });
+  }
+  return out;
+}
+function renderTournament(){
+  if (!T_GAMES.length){ $("tTable").innerHTML = ""; return; }
+  const known = n => (R_PLAYERS||[]).some(p => p.name === n);
+  const hint = n => { if (known(n)) return ""; const c = candidates(n);
+    return c.length > 1 ? "Pick one: " + c.slice(0,4).map(x=>esc(x.name)).join(" · ") : c.length ? "Did you mean " + esc(c[0].name) + "?" : "Not in player list"; };
+  let warn = 0;
+  const cell = (i, side, j) => { const n = T_GAMES[i][side][j], h = hint(n); if (h) warn++;
+    return `<input class="inp nm ${h?"warn":""}" list="tNames" data-i="${i}" data-f="${side}${j}" value="${esc(n)}"/>${h?`<div class="hint">${h}</div>`:""}`; };
+  $("tTable").innerHTML = `<table class="rtbl ttbl"><thead><tr><th>Stage</th><th>Team 1</th><th>Score</th><th>Team 2</th></tr></thead><tbody>${
+    T_GAMES.map((g, i) => `<tr><td><select class="inp" data-i="${i}" data-f="stage">${STAGES.map(s => `<option${s===g.stage?" selected":""}>${s}</option>`).join("")}</select></td>
+      <td>${cell(i,"a",0)}${cell(i,"a",1)}</td>
+      <td><input class="inp tt" data-i="${i}" data-f="score" value="${g.sa}-${g.sb}"/></td>
+      <td>${cell(i,"b",0)}${cell(i,"b",1)}</td></tr>`).join("")}</tbody></table>
+    <datalist id="tNames">${(R_PLAYERS||[]).map(p=>`<option value="${esc(p.name)}">`).join("")}</datalist>
+    <div class="rfoot"><span class="rnote">${T_GAMES.length} games${warn ? ` · <b style="color:#a07800">${warn} name${warn>1?"s":""} to check</b>` : ""}</span>
+    <span><button class="icon-btn" id="tClear">Clear</button> <button class="cta" id="tSave">Save ${T_GAMES.length} games</button></span></div>`;
+  $("tTable").querySelectorAll("[data-i]").forEach(el => el.addEventListener("change", () => {
+    const g = T_GAMES[el.dataset.i], f = el.dataset.f;
+    if (f === "stage") g.stage = el.value;
+    else if (f === "score") { const m = el.value.match(/(\d+)\D+(\d+)/); if (m) { g.sa = +m[1]; g.sb = +m[2]; } }
+    else g[f[0]][+f[1]] = el.value.trim();
+    renderTournament();
+  }));
+  $("tClear").onclick = () => { T_GAMES = []; renderTournament(); };
+  $("tSave").onclick = saveTournament;
+}
+$("tRead").addEventListener("click", async () => {
+  try { await ensurePlayers(); T_GAMES = readTournament($("tPaste").value);
+    $("tMsg").innerHTML = T_GAMES.length ? "" : `<div class="gmsg err">No games found — one per line, like: Arjun &amp; Sarvanan 5-6 Priyanshu &amp; Aditya</div>`; renderTournament(); }
+  catch (e) { gMsg("tMsg", false, e.message); }
+});
+async function saveTournament(){
+  const btn = $("tSave"), venue = $("tVenue").value, date = $("tDate").value;
+  if (!date) return gMsg("tMsg", false, "Pick the date first.");
+  if (T_GAMES.some(g => [...g.a, ...g.b].some(n => !n))) return gMsg("tMsg", false, "Every game needs four players.");
+  if (T_GAMES.some(g => g.sa === g.sb) && !confirm("Some games are level. Save anyway?")) return;
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const mid = await sbRpc("admin_next_match_id", { v: venue, t: "Tournament" });
+    const phone = n => (R_PLAYERS.find(p => p.name === n) || {}).phone || "";
+    const rows = T_GAMES.flatMap(g => [[g.a, g.b, g.sa, g.sb], [g.b, g.a, g.sb, g.sa]].flatMap(([us, them, pf, pa]) =>
+      us.map((n, k) => ({ match_id: mid, venue, date, type: "Tournament", stage: g.stage, player_name: n, phone: phone(n),
+        partner: us[1-k], opp1: them[0], opp2: them[1], scores: String(pf), points_for: pf, points_against: pa }))));
+    const n = await sbRpc("admin_add_matches", { rows });
+    gMsg("tMsg", true, `Saved ${mid} · ${T_GAMES.length} games (${n} player rows). The sheet and leaderboard update in about a minute.`);
+    T_GAMES = []; $("tPaste").value = ""; renderTournament(); loadRecent();
+    fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {});
+  } catch (e) { window.DPC?.report("Founder: save tournament", e); gMsg("tMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
 }
 async function loadRecent(){
   try {
