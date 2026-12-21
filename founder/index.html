@@ -220,7 +220,7 @@ select.inp{cursor:pointer;}
 .xgrid th:first-child,.xgrid td.nm{text-align:left;position:sticky;left:0;background:#fff;} .xgrid th.ed{color:var(--ink,#111);}
 .xgrid td{padding:3px 8px;border-top:1px solid var(--line);text-align:right;} .xgrid td.lk{color:var(--muted2);background:rgba(0,0,0,.025);}
 .xin{width:70px;height:30px;border:1px solid var(--line);border-radius:6px;text-align:right;padding:0 6px;font:inherit;} .xin.chg{background:#fff8e1;border-color:#d9a400;}
-.xgrid small.new{color:#a07800;font-weight:700;}
+.xgrid small.new{color:#a07800;font-weight:700;} .xgrid .ph{font-size:.68rem;color:var(--muted2);}
 .ttbl th:nth-child(1){width:78px;} .ttbl th:nth-child(2),.ttbl th:nth-child(4){width:auto;} .ttbl th:nth-child(3){width:64px;} .ttbl .inp.nm+.inp.nm,.ttbl .hint+.inp.nm{margin-top:4px;}
 .rfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap;}
 .rfoot .cta{width:auto;padding:0 26px;}
@@ -1468,14 +1468,16 @@ function renderTournament(){
   if (!T_GAMES.length){ $("tTable").innerHTML = ""; return; }
   const known = n => (R_PLAYERS||[]).some(p => p.name === n);
   const hint = n => { if (known(n)) return ""; const c = candidates(n);
-    return c.length > 1 ? "Pick one: " + c.slice(0,4).map(x=>esc(x.name)).join(" · ") : c.length ? "Did you mean " + esc(c[0].name) + "?" : "Not in player list"; };
+    const who = x => esc(x.name) + (x.phone ? ` (${esc(x.phone)})` : "");
+    return c.length > 1 ? "Pick one: " + c.slice(0,4).map(who).join(" · ") : c.length ? "Did you mean " + who(c[0]) + "?" : "Not in player list"; };
+  const tel = n => (R_PLAYERS||[]).find(p => p.name === n)?.phone;
   let warn = 0;
   const cell = (i, side, j) => { const n = T_GAMES[i][side][j], h = hint(n), at = `${i}${side}${j}`; if (h) warn++;
     const add = h && T_ADD === at ? `<div class="tadd"><input class="inp" id="taName" value="${esc(n)}" placeholder="Full name"/>
         <input class="inp" id="taPhone" inputmode="numeric" placeholder="Phone (optional)"/><input class="inp" id="taSelf" inputmode="decimal" placeholder="Self rating"/>
         <div id="taMsg"></div><span style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="icon-btn" id="taGo">Add player</button><button type="button" class="icon-btn" data-addx>Cancel</button></span></div>`
       : h ? ` · <a href="#" data-add="${at}">+ Add as new player</a>` : "";
-    return `<input class="inp nm ${h?"warn":""}" list="tNames" data-i="${i}" data-f="${side}${j}" value="${esc(n)}"/>${h?`<div class="hint">${h}${add.startsWith(" ·") ? add : ""}</div>${add.startsWith(" ·") ? "" : add}`:""}`; };
+    return `<input class="inp nm ${h?"warn":""}" list="tNames" data-i="${i}" data-f="${side}${j}" value="${esc(n)}"/>${h?`<div class="hint">${h}${add.startsWith(" ·") ? add : ""}</div>${add.startsWith(" ·") ? "" : add}`:`<div class="hint">${esc(tel(n) || "no number")}</div>`}`; };
   $("tTable").innerHTML = `<table class="rtbl ttbl"><thead><tr><th>Stage</th><th>Team 1</th><th>Score</th><th>Team 2</th></tr></thead><tbody>${
     T_GAMES.map((g, i) => `<tr><td><select class="inp" data-i="${i}" data-f="stage">${STAGES.map(s => `<option${s===g.stage?" selected":""}>${s}</option>`).join("")}</select></td>
       <td>${cell(i,"a",0)}${cell(i,"a",1)}</td>
@@ -1523,7 +1525,7 @@ async function saveTournament(){
 }
 // ── after a tournament: its players' rating rows, like the *_final tab. Only Initial R and Manual bonus edit. ──
 let T_GRID = null;
-const BOARD = { BP: "breakPoint", FS: "firstServe", NP: "netPositive" };
+const BOARD = { BP: ["breakPoint", "breakPointOverall"], FS: ["firstServe", "rankings"], NP: ["netPositive", "netPositiveOverall"] };   // source, rating rows
 const G_COLS = ["Ranking", "Rating", "Score", "Matches played", "Win rate", "Tournament wins", "Semi R", "Match R", "Weighted sum",
   "matches bonus", "win rate bonus", "Tournament bonus"];
 const G_EDIT = [["initial", "Initial R"], ["manual", "Manual bonus"]];
@@ -1541,10 +1543,10 @@ async function loadGrid(){
   const { venue, names } = T_GRID, want = new Set(names.map(n => n.toLowerCase()));
   try {
     const [cache, players] = await Promise.all([
-      fetch(`${SUPABASE.url}/rest/v1/leaderboard_cache?select=payload&source=eq.${BOARD[venue]}`,
+      fetch(`${SUPABASE.url}/rest/v1/leaderboard_cache?select=payload&source=eq.${BOARD[venue][0]}`,
         { headers: { apikey: SUPABASE.anonKey, Authorization: `Bearer ${SUPABASE.anonKey}` } }).then(r => r.json()),
       P_LIST ? P_LIST : apiPost({ action: "players" }).then(j => (P_LIST = j.players))]);
-    const rows = (cache[0]?.payload?.rankings || []).filter(o => want.has(String(o.Name).toLowerCase()))
+    const rows = (cache[0]?.payload?.[BOARD[venue][1]] || []).filter(o => want.has(String(o.Name).toLowerCase()))
       .sort((a, b) => (+a.Ranking || 999) - (+b.Ranking || 999) || b.Rating - a.Rating);
     T_GRID.rows = rows.map(o => { const p = players.find(x => x.name.toLowerCase() === String(o.Name).toLowerCase());
       const inp = (p?.inputs || {})[venue] || {};
@@ -1559,7 +1561,7 @@ function renderGrid(){
     <h2>${{BP:"Break Point",FS:"First Serve",NP:"Net Positive"}[venue]} ratings · these ${rows.length} players</h2>
     <div class="gs">Grey columns are calculated from the matches. Edit Initial R and Manual bonus like a sheet: Enter moves down, Tab moves right, paste a column from Excel.</div>
     <div class="xwrap"><table class="xgrid"><thead><tr><th>Name</th>${G_COLS.map(c => `<th>${esc(c)}</th>`).join("")}${G_EDIT.map(([,l]) => `<th class="ed">${l}</th>`).join("")}</tr></thead><tbody>${
-      rows.map((r, i) => `<tr><td class="nm">${esc(r.o.Name)}${r.p ? "" : ` <small class="new">not on list</small>`}</td>${G_COLS.map(c => `<td class="lk">${gfmt(r.o[c])}</td>`).join("")}${
+      rows.map((r, i) => `<tr><td class="nm">${esc(r.o.Name)}${r.p ? "" : ` <small class="new">not on list</small>`}<div class="ph">${esc(r.p?.phone || "no number")}</div></td>${G_COLS.map(c => `<td class="lk">${gfmt(r.o[c])}</td>`).join("")}${
         G_EDIT.map(([f], j) => `<td><input class="xin ${String(r[f]) !== String(r.was[f]) ? "chg" : ""}" data-r="${i}" data-c="${j}" inputmode="decimal" value="${esc(String(r[f]))}" placeholder="${f === "initial" ? gfmt(r.o["Initial R"]) : "0"}" ${r.p ? "" : "disabled"}/></td>`).join("")}</tr>`).join("")}
     </tbody></table></div>
     ${missing.length ? `<div class="gs" style="margin-top:8px">Not on the board yet: ${missing.map(esc).join(", ")} — press Refresh in a minute.</div>` : ""}
@@ -1610,8 +1612,14 @@ async function loadRecent(){
       const top = [...m.players].sort((a,b) => (+a.rank||99) - (+b.rank||99)).slice(0,2).map(p => `${esc(p.name)} (${p.pf ?? "–"})`).join(", ");
       return `<div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
         <div><b>${esc(m.match_id)}</b> <span class="rnote">· ${esc(m.type)} · ${esc(m.date)} · ${esc(m.venue)}${m.source==="sheet-import"?" · from sheet":""}</span><br><span class="rnote">${m.players.length} players · ${top}</span></div>
-        ${m.source==="sheet-import" ? "" : `<button class="icon-btn" data-del="${esc(m.venue)}|${esc(m.match_id)}">Delete</button>`}</div>`;
+        <span style="display:flex;gap:6px">${m.type==="Tournament" ? `<button class="icon-btn" data-grid="${esc(m.venue)}|${esc(m.match_id)}">Ratings</button>` : ""}${m.source==="sheet-import" ? "" : `<button class="icon-btn" data-del="${esc(m.venue)}|${esc(m.match_id)}">Delete</button>`}</span></div>`;
     }).join("") : `<div class="empty">No results in the last 30 days.</div>`;
+    $("rRecent").querySelectorAll("[data-grid]").forEach(b => b.onclick = () => {   // reopen a tournament's ratings grid
+      const [v, id] = b.dataset.grid.split("|");
+      const names = [...new Set(list.filter(m => m.venue === v && m.match_id === id).flatMap(m => m.players.map(p => p.name)))];
+      T_GRID = { venue: v, names }; $("tGrid").innerHTML = `<div class="gcard" style="margin:18px 0 0;padding:16px"><div class="empty">Loading ratings…</div></div>`;
+      $("tGrid").scrollIntoView({ behavior: "smooth" }); loadGrid();
+    });
     $("rRecent").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
       const [v, id] = b.dataset.del.split("|"); if (!confirm(`Delete ${id}?`)) return;
       try { await sbRpc("admin_delete_match", { v, mid: id }); loadRecent(); fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {}); } catch (e) { alert(e.message); }
