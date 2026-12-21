@@ -1427,7 +1427,27 @@ async function saveResults(){
   } catch (e) { window.DPC?.report("Founder: save results", e); gMsg("rMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
 }
 // ── results: tournament from pasted lines → check table → Supabase matches (4 rows a game) ──
-let T_GAMES = [], T_ADD = null;
+let T_GAMES = [], T_ADD = null, T_EDIT = null;   // T_EDIT: { venue, mid } while fixing a saved tournament
+// A saved tournament back into games: 4 rows a game (each player's view of it), grouped by stage, teams and score.
+async function editTournament(venue, mid){
+  try {
+    await ensurePlayers();
+    const list = (await sbRpc("admin_recent_matches", { days: 120 })).filter(m => m.venue === venue && m.match_id === mid);
+    if (!list.length) throw new Error(`Couldn't find ${mid}.`);
+    const count = {}, games = [];
+    list.forEach(m => m.players.forEach(p => {
+      const us = [p.name, p.partner].sort(), them = [p.opp1, p.opp2].sort(), flip = us.join() > them.join();
+      const [a, b, sa, sb] = flip ? [them, us, p.pa, p.pf] : [us, them, p.pf, p.pa];
+      const k = [m.stage, a, b, sa, sb].join("|");
+      if ((count[k] = (count[k] || 0) + 1) % 4 === 1) games.push({ stage: m.stage || "Group", a, b, sa: +sa, sb: +sb });
+    }));
+    games.sort((x, y) => STAGES.indexOf(x.stage) - STAGES.indexOf(y.stage));
+    T_EDIT = { venue, mid }; T_GAMES = games; T_ADD = null;
+    $("tVenue").value = venue; $("tDate").value = list[0].date; $("tPaste").value = "";
+    $("tMsg").innerHTML = `<div class="gmsg ok">Editing ${esc(mid)} · ${games.length} games. Fix names or scores, then Save changes.</div>`;
+    renderTournament(); $("tTable").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { gMsg("tMsg", false, e.message); }
+}
 // The same name in every game changes together (each player plays 3+ games).
 function renameAll(from, to){
   const k = norm(from);
@@ -1485,7 +1505,7 @@ function renderTournament(){
       <td>${cell(i,"b",0)}${cell(i,"b",1)}</td></tr>`).join("")}</tbody></table>
     <datalist id="tNames">${(R_PLAYERS||[]).map(p=>`<option value="${esc(p.name)}">`).join("")}</datalist>
     <div class="rfoot"><span class="rnote">${T_GAMES.length} games${warn ? ` · <b style="color:#a07800">${warn} name${warn>1?"s":""} to check</b>` : ""}</span>
-    <span><button class="icon-btn" id="tClear">Clear</button> <button class="cta" id="tSave">Save ${T_GAMES.length} games</button></span></div>`;
+    <span><button class="icon-btn" id="tClear">${T_EDIT ? "Cancel" : "Clear"}</button> <button class="cta" id="tSave">${T_EDIT ? "Save changes" : `Save ${T_GAMES.length} games`}</button></span></div>`;
   $("tTable").querySelectorAll("[data-i]").forEach(el => el.addEventListener("change", () => {
     const g = T_GAMES[el.dataset.i], f = el.dataset.f;
     if (f === "stage") g.stage = el.value;
@@ -1496,7 +1516,7 @@ function renderTournament(){
   $("tTable").querySelectorAll("[data-add]").forEach(a => a.onclick = e => { e.preventDefault(); T_ADD = a.dataset.add; renderTournament(); $("taName").focus(); });
   $("tTable").querySelector("[data-addx]")?.addEventListener("click", () => { T_ADD = null; renderTournament(); });
   $("taGo")?.addEventListener("click", addNewPlayer);
-  $("tClear").onclick = () => { T_GAMES = []; renderTournament(); };
+  $("tClear").onclick = () => { T_GAMES = []; T_EDIT = null; $("tMsg").innerHTML = ""; renderTournament(); };
   $("tSave").onclick = saveTournament;
 }
 $("tRead").addEventListener("click", async () => {
@@ -1517,10 +1537,11 @@ async function saveTournament(){
       us.map((n, k) => ({ match_id: mid, venue, date, type: "Tournament", stage: g.stage, player_name: n, phone: phone(n),
         partner: us[1-k], opp1: them[0], opp2: them[1], scores: String(pf), points_for: pf, points_against: pa }))));
     const n = await sbRpc("admin_add_matches", { rows });
+    if (T_EDIT) await sbRpc("admin_delete_match", { v: T_EDIT.venue, mid: T_EDIT.mid });
     const names = [...new Set(T_GAMES.flatMap(g => [...g.a, ...g.b]))];
-    gMsg("tMsg", true, `Saved ${mid} · ${T_GAMES.length} games (${n} player rows).`);
-    T_GAMES = []; $("tPaste").value = ""; renderTournament(); loadRecent();
-    T_GRID = { venue, names }; recalcGrid();
+    gMsg("tMsg", true, T_EDIT ? `Saved the corrected games as ${mid} (replaces ${T_EDIT.mid}).` : `Saved ${mid} · ${T_GAMES.length} games (${n} player rows).`);
+    T_GAMES = []; T_EDIT = null; $("tPaste").value = ""; renderTournament(); loadRecent();
+    T_GRID = { venue, names, mid }; recalcGrid();
   } catch (e) { window.DPC?.report("Founder: save tournament", e); gMsg("tMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
 }
 // ── after a tournament: its players' rating rows, like the *_final tab. Only Initial R and Manual bonus edit. ──
@@ -1530,14 +1551,25 @@ const G_COLS = ["Ranking", "Rating", "Score", "Matches played", "Win rate", "Tou
   "matches bonus", "win rate bonus", "Tournament bonus"];
 const G_EDIT = [["initial", "Initial R"], ["manual", "Manual bonus"]];
 const gfmt = v => v === "" || v == null ? "" : isNaN(v) ? esc(String(v)) : String(+Number(v).toFixed(3));
+// Run the ratings job, then wait until the boards really change (a busy job queues ours a minute later).
+const boardsAt = async () => (await (await fetch(`${SUPABASE.url}/rest/v1/leaderboard_cache?select=updated_at&source=eq.breakPoint`,
+  { headers: { apikey: SUPABASE.anonKey, Authorization: `Bearer ${SUPABASE.anonKey}` } })).json())[0]?.updated_at || "";
 async function recalcGrid(){
-  $("tGrid").innerHTML = `<div class="gcard" style="margin:18px 0 0;padding:16px"><div class="empty">Updating ratings and rankings… about 1–2 minutes.</div></div>`;
+  const wait = msg => $("tGrid").innerHTML = `<div class="gcard" style="margin:18px 0 0;padding:16px"><div class="empty">${msg}</div></div>`;
+  wait("Updating ratings and rankings… about 1–2 minutes.");
+  let note = "";
   try {
+    const before = await boardsAt();
     const r = await (await fetch(`${CONFIG.RATINGS_API}?action=sync`)).json();
     if (r.ok === false) throw new Error(r.error || "The ratings update failed.");
-    if (r.skipped) gMsg("tMsg", true, "Another update was running — these ratings may be a minute old. Press Refresh shortly.");
-  } catch (e) { gMsg("tMsg", false, "Ratings didn't update: " + e.message + " — press Refresh to try the table anyway."); }
-  loadGrid();
+    for (let i = 0; i < 24 && (await boardsAt()) === before; i++) {      // up to 6 minutes
+      wait(`Another update was running, so yours is queued. Waiting for it… (${Math.round(i * 15 / 60 * 10) / 10} min)`);
+      await new Promise(ok => setTimeout(ok, 15000));
+    }
+    if ((await boardsAt()) === before) note = "The ratings haven't updated yet — press Refresh in a minute.";
+  } catch (e) { note = "Ratings didn't update: " + e.message; }
+  await loadGrid();
+  if (note) gMsg("xMsg", false, note);
 }
 async function loadGrid(){
   const { venue, names } = T_GRID, want = new Set(names.map(n => n.toLowerCase()));
@@ -1571,7 +1603,7 @@ function renderGrid(){
     ${missing.length ? `<div class="gs" style="margin-top:8px">Not on the board yet: ${missing.map(esc).join(", ")} — press Refresh in a minute.</div>` : ""}
     <div id="xMsg"></div>
     <div class="rfoot"><span class="rnote" id="xCount"></span>
-      <span><button class="icon-btn" id="xRefresh">Refresh</button> <button class="cta" id="xSave" ${changed.length ? "" : "disabled"}>Save and recalculate</button></span></div></div>`;
+      <span>${T_GRID.mid ? `<button class="icon-btn" id="xEditGames">Edit games</button> ` : ""}<button class="icon-btn" id="xRefresh">Refresh</button> <button class="cta" id="xSave" ${changed.length ? "" : "disabled"}>Save and recalculate</button></span></div></div>`;
   const at = (r, c) => $("tGrid").querySelector(`.xin[data-r="${r}"][data-c="${c}"]`);
   $("tGrid").querySelectorAll(".xin").forEach(el => {
     el.addEventListener("input", () => {                      // no re-render, so Tab / Enter keep their place
@@ -1586,6 +1618,7 @@ function renderGrid(){
       renderGrid(); });
   });
   gridFoot();
+  $("xEditGames")?.addEventListener("click", () => editTournament(T_GRID.venue, T_GRID.mid));
   $("xRefresh").onclick = loadGrid;
   $("xSave").onclick = saveGrid;
 }
@@ -1616,14 +1649,15 @@ async function loadRecent(){
       const top = [...m.players].sort((a,b) => (+a.rank||99) - (+b.rank||99)).slice(0,2).map(p => `${esc(p.name)} (${p.pf ?? "–"})`).join(", ");
       return `<div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
         <div><b>${esc(m.match_id)}</b> <span class="rnote">· ${esc(m.type)} · ${esc(m.date)} · ${esc(m.venue)}${m.source==="sheet-import"?" · from sheet":""}</span><br><span class="rnote">${m.players.length} players · ${top}</span></div>
-        <span style="display:flex;gap:6px">${m.type==="Tournament" ? `<button class="icon-btn" data-grid="${esc(m.venue)}|${esc(m.match_id)}">Ratings</button>` : ""}${m.source==="sheet-import" ? "" : `<button class="icon-btn" data-del="${esc(m.venue)}|${esc(m.match_id)}">Delete</button>`}</span></div>`;
+        <span style="display:flex;gap:6px">${m.type==="Tournament" ? `<button class="icon-btn" data-grid="${esc(m.venue)}|${esc(m.match_id)}">Ratings</button>${m.source==="sheet-import" ? "" : `<button class="icon-btn" data-edit="${esc(m.venue)}|${esc(m.match_id)}">Edit games</button>`}` : ""}${m.source==="sheet-import" ? "" : `<button class="icon-btn" data-del="${esc(m.venue)}|${esc(m.match_id)}">Delete</button>`}</span></div>`;
     }).join("") : `<div class="empty">No results in the last 30 days.</div>`;
     $("rRecent").querySelectorAll("[data-grid]").forEach(b => b.onclick = () => {   // reopen a tournament's ratings grid
       const [v, id] = b.dataset.grid.split("|");
       const names = [...new Set(list.filter(m => m.venue === v && m.match_id === id).flatMap(m => m.players.map(p => p.name)))];
-      T_GRID = { venue: v, names }; $("tGrid").innerHTML = `<div class="gcard" style="margin:18px 0 0;padding:16px"><div class="empty">Loading ratings…</div></div>`;
+      T_GRID = { venue: v, names, mid: id }; $("tGrid").innerHTML = `<div class="gcard" style="margin:18px 0 0;padding:16px"><div class="empty">Loading ratings…</div></div>`;
       $("tGrid").scrollIntoView({ behavior: "smooth" }); loadGrid();
     });
+    $("rRecent").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editTournament(...b.dataset.edit.split("|")));
     $("rRecent").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
       const [v, id] = b.dataset.del.split("|"); if (!confirm(`Delete ${id}?`)) return;
       try { await sbRpc("admin_delete_match", { v, mid: id }); loadRecent(); fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {}); } catch (e) { alert(e.message); }
