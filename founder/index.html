@@ -1543,14 +1543,18 @@ async function loadGrid(){
   const { venue, names } = T_GRID, want = new Set(names.map(n => n.toLowerCase()));
   try {
     const [cache, players] = await Promise.all([
-      fetch(`${SUPABASE.url}/rest/v1/leaderboard_cache?select=payload&source=eq.${BOARD[venue][0]}`,
+      fetch(`${SUPABASE.url}/rest/v1/leaderboard_cache?select=source,payload`,
         { headers: { apikey: SUPABASE.anonKey, Authorization: `Bearer ${SUPABASE.anonKey}` } }).then(r => r.json()),
       P_LIST ? P_LIST : apiPost({ action: "players" }).then(j => (P_LIST = j.players))]);
-    const rows = (cache[0]?.payload?.[BOARD[venue][1]] || []).filter(o => want.has(String(o.Name).toLowerCase()))
-      .sort((a, b) => (+a.Ranking || 999) - (+b.Ranking || 999) || b.Rating - a.Rating);
-    T_GRID.rows = rows.map(o => { const p = players.find(x => x.name.toLowerCase() === String(o.Name).toLowerCase());
-      const inp = (p?.inputs || {})[venue] || {};
-      return { o, p, initial: inp.initial ?? "", manual: inp.manual ?? "", was: { initial: inp.initial ?? "", manual: inp.manual ?? "" } }; });
+    // A player with another home venue is only on that venue's board: take their row from there.
+    const board = v => (cache.find(c => c.source === BOARD[v][0])?.payload?.[BOARD[v][1]] || []);
+    const found = [];
+    for (const v of [venue, ...Object.keys(BOARD).filter(v => v !== venue)])
+      board(v).forEach(o => { const k = String(o.Name).toLowerCase(); if (want.has(k) && !found.some(f => f.k === k)) found.push({ k, o, v }); });
+    found.sort((a, b) => (a.v !== venue) - (b.v !== venue) || (+a.o.Ranking || 999) - (+b.o.Ranking || 999) || b.o.Rating - a.o.Rating);
+    T_GRID.rows = found.map(({ o, v }) => { const p = players.find(x => x.name.toLowerCase() === String(o.Name).toLowerCase());
+      const inp = (p?.inputs || {})[v] || {};
+      return { o, p, v, initial: inp.initial ?? "", manual: inp.manual ?? "", was: { initial: inp.initial ?? "", manual: inp.manual ?? "" } }; });
     renderGrid();
   } catch (e) { $("tGrid").innerHTML = `<div class="gmsg err">${esc(e.message)}</div>`; }
 }
@@ -1561,7 +1565,7 @@ function renderGrid(){
     <h2>${{BP:"Break Point",FS:"First Serve",NP:"Net Positive"}[venue]} ratings · these ${rows.length} players</h2>
     <div class="gs">Grey columns are calculated from the matches. Edit Initial R and Manual bonus like a sheet: Enter moves down, Tab moves right, paste a column from Excel.</div>
     <div class="xwrap"><table class="xgrid"><thead><tr><th>Name</th>${G_COLS.map(c => `<th>${esc(c)}</th>`).join("")}${G_EDIT.map(([,l]) => `<th class="ed">${l}</th>`).join("")}</tr></thead><tbody>${
-      rows.map((r, i) => `<tr><td class="nm">${esc(r.o.Name)}${r.p ? "" : ` <small class="new">not on list</small>`}<div class="ph">${esc(r.p?.phone || "no number")}</div></td>${G_COLS.map(c => `<td class="lk">${gfmt(r.o[c])}</td>`).join("")}${
+      rows.map((r, i) => `<tr><td class="nm">${esc(r.o.Name)}${r.p ? "" : ` <small class="new">not on list</small>`}${r.v !== venue ? ` <small class="new">${r.v} board</small>` : ""}<div class="ph">${esc(r.p?.phone || "no number")}</div></td>${G_COLS.map(c => `<td class="lk">${gfmt(r.o[c])}</td>`).join("")}${
         G_EDIT.map(([f], j) => `<td><input class="xin ${String(r[f]) !== String(r.was[f]) ? "chg" : ""}" data-r="${i}" data-c="${j}" inputmode="decimal" value="${esc(String(r[f]))}" placeholder="${f === "initial" ? gfmt(r.o["Initial R"]) : "0"}" ${r.p ? "" : "disabled"}/></td>`).join("")}</tr>`).join("")}
     </tbody></table></div>
     ${missing.length ? `<div class="gs" style="margin-top:8px">Not on the board yet: ${missing.map(esc).join(", ")} — press Refresh in a minute.</div>` : ""}
@@ -1592,13 +1596,13 @@ function gridFoot(){
   $("xSave").disabled = !n;
 }
 async function saveGrid(){
-  const { venue } = T_GRID, changed = gridChanged();
+  const changed = gridChanged();
   if (changed.some(r => G_EDIT.some(([f]) => r[f] !== "" && isNaN(Number(r[f]))))) return gMsg("xMsg", false, "Initial R and Manual bonus must be numbers.");
   const btn = $("xSave"); btn.disabled = true; btn.textContent = "Saving…";
   try {
     for (const r of changed) {
       const p = r.p, inputs = JSON.parse(JSON.stringify(p.inputs || {}));
-      inputs[venue] = { ...(inputs[venue] || {}), initial: r.initial, manual: r.manual };
+      inputs[r.v] = { ...(inputs[r.v] || {}), initial: r.initial, manual: r.manual };
       await apiPost({ action: "savePlayer", player: { name: p.name, phone: p.phone, self: p.self, venue: p.venue, girls: p.girls, inputs, isNew: false } });
       p.inputs = inputs;
     }
