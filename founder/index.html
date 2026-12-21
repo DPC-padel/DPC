@@ -1645,10 +1645,18 @@ async function saveGrid(){
 async function loadRecent(){
   try {
     const list = await sbRpc("admin_recent_matches", { days: 30 });
-    $("rRecent").innerHTML = list.length ? list.map(m => {
-      const top = [...m.players].sort((a,b) => (+a.rank||99) - (+b.rank||99)).slice(0,2).map(p => `${esc(p.name)} (${p.pf ?? "–"})`).join(", ");
+    // The RPC returns a tournament once per stage: show it as one line.
+    const one = [];
+    list.forEach(m => { const o = one.find(x => x.venue === m.venue && x.match_id === m.match_id);
+      if (o) o.players = o.players.concat(m.players.map(p => ({ ...p, stage: m.stage }))); else one.push({ ...m, players: m.players.map(p => ({ ...p, stage: m.stage })) }); });
+    $("rRecent").innerHTML = one.length ? one.map(m => {
+      let said;
+      if (m.type === "Tournament") {
+        const people = new Set(m.players.map(p => p.name.toLowerCase())).size, win = m.players.find(p => p.stage === "Final" && +p.pf > +p.pa);
+        said = `${m.players.length / 4} games · ${people} players${win ? ` · Winners: ${esc(win.name)} &amp; ${esc(win.partner || "")}` : ""}`;
+      } else said = `${m.players.length} players · ` + [...m.players].sort((a,b) => (+a.rank||99) - (+b.rank||99)).slice(0,2).map(p => `${esc(p.name)} (${p.pf ?? "–"})`).join(", ");
       return `<div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
-        <div><b>${esc(m.match_id)}</b> <span class="rnote">· ${esc(m.type)} · ${esc(m.date)} · ${esc(m.venue)}${m.source==="sheet-import"?" · from sheet":""}</span><br><span class="rnote">${m.players.length} players · ${top}</span></div>
+        <div><b>${esc(m.match_id)}</b> <span class="rnote">· ${esc(m.type)} · ${esc(m.date)} · ${esc(m.venue)}${m.source==="sheet-import"?" · from sheet":""}</span><br><span class="rnote">${said}</span></div>
         <span style="display:flex;gap:6px">${m.type==="Tournament" ? `<button class="icon-btn" data-grid="${esc(m.venue)}|${esc(m.match_id)}">Ratings</button>${m.source==="sheet-import" ? "" : `<button class="icon-btn" data-edit="${esc(m.venue)}|${esc(m.match_id)}">Edit games</button>`}` : ""}${m.source==="sheet-import" ? "" : `<button class="icon-btn" data-del="${esc(m.venue)}|${esc(m.match_id)}">Delete</button>`}</span></div>`;
     }).join("") : `<div class="empty">No results in the last 30 days.</div>`;
     $("rRecent").querySelectorAll("[data-grid]").forEach(b => b.onclick = () => {   // reopen a tournament's ratings grid
