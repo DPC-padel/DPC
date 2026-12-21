@@ -214,6 +214,13 @@ select.inp{cursor:pointer;}
 .rtbl .inp.nm.warn{border-color:#d9a400;background:#fff8e1;}
 .rtbl .hint{font-size:.66rem;color:var(--muted2);padding:2px 2px 6px;}
 .rtbl .inp.tt{text-align:center;padding:0 4px;}
+.tadd{display:grid;gap:6px;margin:6px 0 8px;padding:8px;border:1px solid var(--line);border-radius:10px;}
+.xwrap{overflow-x:auto;margin-top:8px;} .xgrid{border-collapse:collapse;font-size:.78rem;white-space:nowrap;}
+.xgrid th{font-size:.56rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted2);text-align:right;padding:6px 8px;}
+.xgrid th:first-child,.xgrid td.nm{text-align:left;position:sticky;left:0;background:#fff;} .xgrid th.ed{color:var(--ink,#111);}
+.xgrid td{padding:3px 8px;border-top:1px solid var(--line);text-align:right;} .xgrid td.lk{color:var(--muted2);background:rgba(0,0,0,.025);}
+.xin{width:70px;height:30px;border:1px solid var(--line);border-radius:6px;text-align:right;padding:0 6px;font:inherit;} .xin.chg{background:#fff8e1;border-color:#d9a400;}
+.xgrid small.new{color:#a07800;font-weight:700;}
 .ttbl th:nth-child(1){width:78px;} .ttbl th:nth-child(2),.ttbl th:nth-child(4){width:auto;} .ttbl th:nth-child(3){width:64px;} .ttbl .inp.nm+.inp.nm,.ttbl .hint+.inp.nm{margin-top:4px;}
 .rfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap;}
 .rfoot .cta{width:auto;padding:0 26px;}
@@ -459,6 +466,7 @@ select.inp{cursor:pointer;}
          <button type="button" class="cta" id="tRead" style="width:auto;padding:0 26px;margin-bottom:14px">Read</button>
          <div id="tMsg"></div>
          <div id="tTable"></div>
+         <div id="tGrid"></div>
        </div>
        <div class="gcard">
          <h2>Player-added games</h2>
@@ -1419,7 +1427,25 @@ async function saveResults(){
   } catch (e) { window.DPC?.report("Founder: save results", e); gMsg("rMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
 }
 // ── results: tournament from pasted lines → check table → Supabase matches (4 rows a game) ──
-let T_GAMES = [];
+let T_GAMES = [], T_ADD = null;
+// The same name in every game changes together (each player plays 3+ games).
+function renameAll(from, to){
+  const k = norm(from);
+  T_GAMES.forEach(g => ["a","b"].forEach(s => g[s].forEach((n, j) => { if (norm(n) === k) g[s][j] = to; })));
+}
+async function addNewPlayer(){
+  const [i, side, j] = [parseInt(T_ADD), T_ADD.replace(/\d/g, "")[0], +T_ADD.slice(-1)];
+  const from = T_GAMES[i][side][j], name = $("taName").value.trim(), phone = $("taPhone").value.replace(/\D/g, ""), self = $("taSelf").value.trim();
+  if (!name) return gMsg("taMsg", false, "Enter the full name.");
+  if (phone && phone.length < 10) return gMsg("taMsg", false, "Phone needs 10 digits.");
+  if (self && isNaN(Number(self))) return gMsg("taMsg", false, "Self rating must be a number.");
+  const btn = $("taGo"); btn.disabled = true; btn.textContent = "Adding…";
+  try {
+    await apiPost({ action: "savePlayer", player: { name, phone, self, venue: "", girls: false, inputs: {}, isNew: true } });
+    R_PLAYERS.push({ name, phone }); P_LIST = null;
+    renameAll(from, name); T_ADD = null; renderTournament();
+  } catch (e) { gMsg("taMsg", false, e.message); btn.disabled = false; btn.textContent = "Add player"; }
+}
 const STAGES = ["Group", "Semi", "Final"];
 // "Group" / "Semis" / "Final:" alone on a line sets the stage; "A & B 6-3 C & D" (vs optional) is a game.
 function readTournament(text){
@@ -1444,8 +1470,12 @@ function renderTournament(){
   const hint = n => { if (known(n)) return ""; const c = candidates(n);
     return c.length > 1 ? "Pick one: " + c.slice(0,4).map(x=>esc(x.name)).join(" · ") : c.length ? "Did you mean " + esc(c[0].name) + "?" : "Not in player list"; };
   let warn = 0;
-  const cell = (i, side, j) => { const n = T_GAMES[i][side][j], h = hint(n); if (h) warn++;
-    return `<input class="inp nm ${h?"warn":""}" list="tNames" data-i="${i}" data-f="${side}${j}" value="${esc(n)}"/>${h?`<div class="hint">${h}</div>`:""}`; };
+  const cell = (i, side, j) => { const n = T_GAMES[i][side][j], h = hint(n), at = `${i}${side}${j}`; if (h) warn++;
+    const add = h && T_ADD === at ? `<div class="tadd"><input class="inp" id="taName" value="${esc(n)}" placeholder="Full name"/>
+        <input class="inp" id="taPhone" inputmode="numeric" placeholder="Phone (optional)"/><input class="inp" id="taSelf" inputmode="decimal" placeholder="Self rating"/>
+        <div id="taMsg"></div><span style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="icon-btn" id="taGo">Add player</button><button type="button" class="icon-btn" data-addx>Cancel</button></span></div>`
+      : h ? ` · <a href="#" data-add="${at}">+ Add as new player</a>` : "";
+    return `<input class="inp nm ${h?"warn":""}" list="tNames" data-i="${i}" data-f="${side}${j}" value="${esc(n)}"/>${h?`<div class="hint">${h}${add.startsWith(" ·") ? add : ""}</div>${add.startsWith(" ·") ? "" : add}`:""}`; };
   $("tTable").innerHTML = `<table class="rtbl ttbl"><thead><tr><th>Stage</th><th>Team 1</th><th>Score</th><th>Team 2</th></tr></thead><tbody>${
     T_GAMES.map((g, i) => `<tr><td><select class="inp" data-i="${i}" data-f="stage">${STAGES.map(s => `<option${s===g.stage?" selected":""}>${s}</option>`).join("")}</select></td>
       <td>${cell(i,"a",0)}${cell(i,"a",1)}</td>
@@ -1458,9 +1488,12 @@ function renderTournament(){
     const g = T_GAMES[el.dataset.i], f = el.dataset.f;
     if (f === "stage") g.stage = el.value;
     else if (f === "score") { const m = el.value.match(/(\d+)\D+(\d+)/); if (m) { g.sa = +m[1]; g.sb = +m[2]; } }
-    else g[f[0]][+f[1]] = el.value.trim();
+    else renameAll(g[f[0]][+f[1]], el.value.trim());
     renderTournament();
   }));
+  $("tTable").querySelectorAll("[data-add]").forEach(a => a.onclick = e => { e.preventDefault(); T_ADD = a.dataset.add; renderTournament(); $("taName").focus(); });
+  $("tTable").querySelector("[data-addx]")?.addEventListener("click", () => { T_ADD = null; renderTournament(); });
+  $("taGo")?.addEventListener("click", addNewPlayer);
   $("tClear").onclick = () => { T_GAMES = []; renderTournament(); };
   $("tSave").onclick = saveTournament;
 }
@@ -1482,10 +1515,93 @@ async function saveTournament(){
       us.map((n, k) => ({ match_id: mid, venue, date, type: "Tournament", stage: g.stage, player_name: n, phone: phone(n),
         partner: us[1-k], opp1: them[0], opp2: them[1], scores: String(pf), points_for: pf, points_against: pa }))));
     const n = await sbRpc("admin_add_matches", { rows });
-    gMsg("tMsg", true, `Saved ${mid} · ${T_GAMES.length} games (${n} player rows). The sheet and leaderboard update in about a minute.`);
+    const names = [...new Set(T_GAMES.flatMap(g => [...g.a, ...g.b]))];
+    gMsg("tMsg", true, `Saved ${mid} · ${T_GAMES.length} games (${n} player rows).`);
     T_GAMES = []; $("tPaste").value = ""; renderTournament(); loadRecent();
-    fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {});
+    T_GRID = { venue, names }; recalcGrid();
   } catch (e) { window.DPC?.report("Founder: save tournament", e); gMsg("tMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
+}
+// ── after a tournament: its players' rating rows, like the *_final tab. Only Initial R and Manual bonus edit. ──
+let T_GRID = null;
+const BOARD = { BP: "breakPoint", FS: "firstServe", NP: "netPositive" };
+const G_COLS = ["Ranking", "Rating", "Score", "Matches played", "Win rate", "Tournament wins", "Semi R", "Match R", "Weighted sum",
+  "matches bonus", "win rate bonus", "Tournament bonus"];
+const G_EDIT = [["initial", "Initial R"], ["manual", "Manual bonus"]];
+const gfmt = v => v === "" || v == null ? "" : isNaN(v) ? esc(String(v)) : String(+Number(v).toFixed(3));
+async function recalcGrid(){
+  $("tGrid").innerHTML = `<div class="gcard" style="margin:18px 0 0;padding:16px"><div class="empty">Updating ratings and rankings… about 1–2 minutes.</div></div>`;
+  try {
+    const r = await (await fetch(`${CONFIG.RATINGS_API}?action=sync`)).json();
+    if (r.ok === false) throw new Error(r.error || "The ratings update failed.");
+    if (r.skipped) gMsg("tMsg", true, "Another update was running — these ratings may be a minute old. Press Refresh shortly.");
+  } catch (e) { gMsg("tMsg", false, "Ratings didn't update: " + e.message + " — press Refresh to try the table anyway."); }
+  loadGrid();
+}
+async function loadGrid(){
+  const { venue, names } = T_GRID, want = new Set(names.map(n => n.toLowerCase()));
+  try {
+    const [cache, players] = await Promise.all([
+      fetch(`${SUPABASE.url}/rest/v1/leaderboard_cache?select=payload&source=eq.${BOARD[venue]}`,
+        { headers: { apikey: SUPABASE.anonKey, Authorization: `Bearer ${SUPABASE.anonKey}` } }).then(r => r.json()),
+      P_LIST ? P_LIST : apiPost({ action: "players" }).then(j => (P_LIST = j.players))]);
+    const rows = (cache[0]?.payload?.rankings || []).filter(o => want.has(String(o.Name).toLowerCase()))
+      .sort((a, b) => (+a.Ranking || 999) - (+b.Ranking || 999) || b.Rating - a.Rating);
+    T_GRID.rows = rows.map(o => { const p = players.find(x => x.name.toLowerCase() === String(o.Name).toLowerCase());
+      const inp = (p?.inputs || {})[venue] || {};
+      return { o, p, initial: inp.initial ?? "", manual: inp.manual ?? "", was: { initial: inp.initial ?? "", manual: inp.manual ?? "" } }; });
+    renderGrid();
+  } catch (e) { $("tGrid").innerHTML = `<div class="gmsg err">${esc(e.message)}</div>`; }
+}
+function renderGrid(){
+  const { venue, names, rows } = T_GRID, missing = names.filter(n => !rows.some(r => String(r.o.Name).toLowerCase() === n.toLowerCase()));
+  const changed = gridChanged();
+  $("tGrid").innerHTML = `<div class="gcard" style="margin:18px 0 0;padding:16px">
+    <h2>${{BP:"Break Point",FS:"First Serve",NP:"Net Positive"}[venue]} ratings · these ${rows.length} players</h2>
+    <div class="gs">Grey columns are calculated from the matches. Edit Initial R and Manual bonus like a sheet: Enter moves down, Tab moves right, paste a column from Excel.</div>
+    <div class="xwrap"><table class="xgrid"><thead><tr><th>Name</th>${G_COLS.map(c => `<th>${esc(c)}</th>`).join("")}${G_EDIT.map(([,l]) => `<th class="ed">${l}</th>`).join("")}</tr></thead><tbody>${
+      rows.map((r, i) => `<tr><td class="nm">${esc(r.o.Name)}${r.p ? "" : ` <small class="new">not on list</small>`}</td>${G_COLS.map(c => `<td class="lk">${gfmt(r.o[c])}</td>`).join("")}${
+        G_EDIT.map(([f], j) => `<td><input class="xin ${String(r[f]) !== String(r.was[f]) ? "chg" : ""}" data-r="${i}" data-c="${j}" inputmode="decimal" value="${esc(String(r[f]))}" placeholder="${f === "initial" ? gfmt(r.o["Initial R"]) : "0"}" ${r.p ? "" : "disabled"}/></td>`).join("")}</tr>`).join("")}
+    </tbody></table></div>
+    ${missing.length ? `<div class="gs" style="margin-top:8px">Not on the board yet: ${missing.map(esc).join(", ")} — press Refresh in a minute.</div>` : ""}
+    <div id="xMsg"></div>
+    <div class="rfoot"><span class="rnote" id="xCount"></span>
+      <span><button class="icon-btn" id="xRefresh">Refresh</button> <button class="cta" id="xSave" ${changed.length ? "" : "disabled"}>Save and recalculate</button></span></div></div>`;
+  const at = (r, c) => $("tGrid").querySelector(`.xin[data-r="${r}"][data-c="${c}"]`);
+  $("tGrid").querySelectorAll(".xin").forEach(el => {
+    el.addEventListener("input", () => {                      // no re-render, so Tab / Enter keep their place
+      const row = T_GRID.rows[el.dataset.r], f = G_EDIT[el.dataset.c][0]; row[f] = el.value.trim();
+      el.classList.toggle("chg", String(row[f]) !== String(row.was[f])); gridFoot(); });
+    el.addEventListener("keydown", e => { if (e.key !== "Enter") return; e.preventDefault();
+      at(+el.dataset.r + (e.shiftKey ? -1 : 1), +el.dataset.c)?.focus(); });
+    el.addEventListener("paste", e => {                        // a block copied from Excel: rows by line, columns by tab
+      const txt = e.clipboardData.getData("text"); if (!/[\t\n]/.test(txt.trim())) return; e.preventDefault();
+      txt.replace(/\r/g, "").replace(/\n$/, "").split("\n").forEach((line, dr) => line.split("\t").forEach((v, dc) => {
+        const row = T_GRID.rows[+el.dataset.r + dr], c = +el.dataset.c + dc; if (row?.p && G_EDIT[c]) row[G_EDIT[c][0]] = v.trim(); }));
+      renderGrid(); });
+  });
+  gridFoot();
+  $("xRefresh").onclick = loadGrid;
+  $("xSave").onclick = saveGrid;
+}
+function gridChanged(){ return T_GRID.rows.filter(r => G_EDIT.some(([f]) => String(r[f]) !== String(r.was[f]))); }
+function gridFoot(){
+  const n = gridChanged().length;
+  $("xCount").textContent = n ? `${n} player${n > 1 ? "s" : ""} changed` : "No changes";
+  $("xSave").disabled = !n;
+}
+async function saveGrid(){
+  const { venue } = T_GRID, changed = gridChanged();
+  if (changed.some(r => G_EDIT.some(([f]) => r[f] !== "" && isNaN(Number(r[f]))))) return gMsg("xMsg", false, "Initial R and Manual bonus must be numbers.");
+  const btn = $("xSave"); btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    for (const r of changed) {
+      const p = r.p, inputs = JSON.parse(JSON.stringify(p.inputs || {}));
+      inputs[venue] = { ...(inputs[venue] || {}), initial: r.initial, manual: r.manual };
+      await apiPost({ action: "savePlayer", player: { name: p.name, phone: p.phone, self: p.self, venue: p.venue, girls: p.girls, inputs, isNew: false } });
+      p.inputs = inputs;
+    }
+    recalcGrid();
+  } catch (e) { gMsg("xMsg", false, e.message); btn.disabled = false; btn.textContent = "Save and recalculate"; }
 }
 async function loadRecent(){
   try {
