@@ -333,3 +333,27 @@ tbody tr:has(td[colspan]) td { text-align: center; }
 @media (max-width: 600px) {
   .info-pop { position: fixed; top: 96px; left: 16px; right: 16px; width: auto; max-width: none; }
 }
+
+/* ── Narrow phones: room for the name, and the ✓ follows it instead of sitting on it ── */
+.nmrow, .podium-name { display: block; }
+/* The name keeps the space for its ✓, so the ✓ never drops to a line of its own. */
+.nmrow > span:has(+ .vbadge), .podium-name > span:has(+ .vbadge) { padding-right: 20px; }
+.nmrow .vbadge, .podium-name .vbadge { margin-left: -15px; vertical-align: 1px; }
+.player-name, .podium-name span { overflow-wrap: break-word; }
+@media (max-width: 480px) {
+  thead tr, tbody tr { grid-template-columns: 22px minmax(0, 1fr) 42px 42px; gap: 8px; }
+  #firstServeTournamentPanel thead tr, #tournamentPanel thead tr,
+  #firstServeTournamentBody tr:not(:has(td[colspan])),
+  #tournamentRankingBody tr:not(:has(td[colspan])) { grid-template-columns: 22px minmax(0, 1fr) 24px 20px 20px 40px; gap: 6px; }
+  #firstServeTournamentPanel thead th, #tournamentPanel thead th { letter-spacing: 0.02em; }
+  .footer-meta { flex-wrap: wrap; }
+  .hero-copy h1 { font-size: clamp(0.8rem, calc((100vw - 212px) / 5.3), 1.9rem); white-space: nowrap; }
+}
+@media (max-width: 360px) {
+  .avatar { width: 28px; height: 28px; font-size: 0.62rem; }
+  .player-cell { gap: 8px; }
+  thead tr, tbody tr { padding-left: 10px; padding-right: 10px; }
+  .podium { gap: 8px; padding-left: 0; padding-right: 0; }
+  .podium-name, .podium-item.first .podium-name { font-size: 0.75rem; }
+  #firstServeTournamentBody .avatar, #tournamentRankingBody .avatar { display: none; }
+}
