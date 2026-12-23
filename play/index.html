@@ -281,8 +281,11 @@ function seatField(s){
   name.oninput = () => { PICK[s] = { name: name.value.trim(), phone: phone.value }; newp.style.display = name.value.trim() ? "" : "none"; names();
     clearTimeout(t); t = setTimeout(async () => {
       const q = name.value.trim(); if (q.length < 2) return sugg.innerHTML = "";
-      const r = await rpc("pg_search", { k: KEY, q }).catch(() => []);
+      sugg.innerHTML = `<span class="hint">Searching…</span>`;
+      let r; try { r = await rpc("pg_search", { k: KEY, q }); }
+      catch (e) { if (name.value.trim() === q) sugg.innerHTML = /log in/i.test(e.message) ? `<span class="hint er">Your login has expired. <a href="/login/">Log in again</a> to search players.</span>` : `<span class="hint er">Couldn't search. Check your connection and type again.</span>`; return; }
       if (name.value.trim() !== q) return;
+      if (!r.length) return sugg.innerHTML = `<span class="hint">No DPC player found with that name.</span>`;
       sugg.innerHTML = r.map((x, i) => `<button type="button" data-i="${i}">${esc(x.name)}${x.rating ? ` · ${(+x.rating).toFixed(2)}` : ""}</button>`).join("");
       sugg.querySelectorAll("button").forEach(b => b.onclick = () => { const x = r[b.dataset.i]; PICK[s] = { name: x.name, rating: x.rating, member: true }; seatField(s); names(); });
     }, 250); };
