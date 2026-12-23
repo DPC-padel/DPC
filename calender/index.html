@@ -701,6 +701,8 @@ footer {
 }
 </style>
 <link rel="stylesheet" href="../tokens.css?v=3">
+<link rel="stylesheet" href="../motion.css?v=1">
+<script src="../motion.js?v=1"></script>
 </head>
 <body>
 
@@ -753,7 +755,8 @@ footer {
     <span aria-hidden="true">&rarr;</span>
   </a>
   <div id="eventsContainer">
-    <div class="state-msg"><div class="spinner"></div><p>Loading sessions…</p></div>
+    <span role="status" style="position:absolute;clip-path:inset(50%)">Loading sessions…</span>
+    <div class="event-card" aria-hidden="true"><div class="date-col"><div class="dc-day sk">00</div><div class="dc-mon sk">MMM</div></div><div class="c-body"><div class="c-tags"><span class="tag sk">Padel</span><span class="tag sk">Intermediate</span></div><div class="c-day-label sk" style="width:60%">Day</div><div class="c-title sk">Title</div><div class="c-meta sk" style="width:75%">Time</div></div><div class="c-right"><div class="slot-info sk">0 / 0 joined</div><span class="action-btn sk">I'm In now</span></div></div><div class="event-card" aria-hidden="true"><div class="date-col"><div class="dc-day sk">00</div><div class="dc-mon sk">MMM</div></div><div class="c-body"><div class="c-tags"><span class="tag sk">Padel</span><span class="tag sk">Intermediate</span></div><div class="c-day-label sk" style="width:60%">Day</div><div class="c-title sk">Title</div><div class="c-meta sk" style="width:75%">Time</div></div><div class="c-right"><div class="slot-info sk">0 / 0 joined</div><span class="action-btn sk">I'm In now</span></div></div><div class="event-card" aria-hidden="true"><div class="date-col"><div class="dc-day sk">00</div><div class="dc-mon sk">MMM</div></div><div class="c-body"><div class="c-tags"><span class="tag sk">Padel</span><span class="tag sk">Intermediate</span></div><div class="c-day-label sk" style="width:60%">Day</div><div class="c-title sk">Title</div><div class="c-meta sk" style="width:75%">Time</div></div><div class="c-right"><div class="slot-info sk">0 / 0 joined</div><span class="action-btn sk">I'm In now</span></div></div>
   </div>
 </div>
 
@@ -872,6 +875,7 @@ async function load(){
       return (da||0)-(db||0);
     });
     render();
+    document.querySelectorAll("#eventsContainer .event-card").forEach((c,i)=>{c.classList.add("reveal");c.style.setProperty("--d",i);});
   }catch(e){
     window.DPC?.report("Games: load",e);
     const box=document.getElementById("eventsContainer");
@@ -897,9 +901,26 @@ function render(){
   const evs=filtered(), me=getMyRSVPs(), el=document.getElementById("eventsContainer");
   if(!evs.length){el.innerHTML=`<div class="state-msg"><h3>No sessions found</h3><p>Try another filter or check back soon.</p></div>`;return;}
   el.innerHTML=evs.map(ev=>cardHTML(ev,me)).join("");
+  bindCards(el);
+}
+
+function bindCards(el){
   el.querySelectorAll(".btn-join[data-id]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();openModal(b.dataset.id,"join");}));
   el.querySelectorAll(".btn-waitlist[data-id]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();openModal(b.dataset.id,"waitlist");}));
   el.querySelectorAll(".btn-remove[data-id]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();openConfirm(b.dataset.id,b.dataset.phone);}));
+  el.querySelectorAll(".btn-remove[data-id]").forEach(b=>Motion.hold(b,()=>removeMe(b.dataset.id,b.dataset.phone,b)));
+}
+
+// Redraw one card where it is, so the list never jumps.
+function refreshCard(id){
+  const ev=allEvents.find(e=>sameEventId(e.id,id)),old=[...document.querySelectorAll("#eventsContainer .event-card")].find(c=>c.dataset.ev===String(id));
+  if(!ev||!old){render();return;}
+  const width=old.querySelector(".sfill")?.style.width,n=old.querySelector(".slot-info strong")?.textContent;
+  const box=document.createElement("div");box.innerHTML=cardHTML(ev,getMyRSVPs());
+  const card=box.firstElementChild;old.replaceWith(card);bindCards(card);
+  const fill=card.querySelector(".sfill"),num=card.querySelector(".slot-info strong");
+  if(fill&&width){const to=fill.style.width;fill.style.width=width;fill.offsetWidth;fill.style.width=to;}
+  if(num&&num.textContent!==n)num.classList.add("bump");
 }
 
 function cardHTML(ev,me){
@@ -936,12 +957,12 @@ function cardHTML(ev,me){
   } else if(iDid){
     actionHTML=`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
       <button class="action-btn btn-joined" disabled>✓ Joined</button>
-      <button class="action-btn btn-remove" data-id="${ev.id}" data-phone="${removePhone}">Remove me</button>
+      <button class="action-btn btn-remove" data-id="${ev.id}" data-phone="${removePhone}">Hold to remove</button>
     </div>`;
   } else if(iWait){
     actionHTML=`<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
       <button class="action-btn btn-waitlist" disabled style="opacity:.7;cursor:default;">⏳ Waitlisted</button>
-      <button class="action-btn btn-remove" data-id="${ev.id}" data-phone="${removePhone}">Remove me</button>
+      <button class="action-btn btn-remove" data-id="${ev.id}" data-phone="${removePhone}">Hold to remove</button>
     </div>`;
   } else if(!isFull){
     actionHTML=`<button class="action-btn btn-join" data-id="${ev.id}">I'm In →</button>`;
@@ -951,7 +972,7 @@ function cardHTML(ev,me){
 
   const cardClass=iWait?"event-card waitlist-card":isFull&&!iDid?"event-card full-card":"event-card";
 
-  return `<div class="${cardClass}">
+  return `<div class="${cardClass}" data-ev="${ev.id}">
     <div class="date-col">
       <div class="dc-day">${day}</div>
       <div class="dc-mon">${mon}</div>
@@ -999,16 +1020,18 @@ function openModal(id,mode){
   else{cn.style.display="none";}
   document.getElementById("rName").value="";document.getElementById("rPhone").value="";
   document.getElementById("rName2").value="";document.getElementById("rPhone2").value="";
-  document.getElementById("mMsg").innerHTML="";btn.disabled=false;
+  document.getElementById("mMsg").innerHTML="";Motion.reset(btn,btn.textContent);
   document.getElementById("overlay").classList.add("open");
 }
-function closeModal(){document.getElementById("overlay").classList.remove("open");activeId=null;}
+let afterClose=null; // runs once when the sheet closes after a save (by the player or by the timer)
+function closeModal(){document.getElementById("overlay").classList.remove("open");activeId=null;const f=afterClose;afterClose=null;if(f)f();}
 document.getElementById("mClose").addEventListener("click",closeModal);
 document.getElementById("overlay").addEventListener("click",e=>{if(e.target===e.currentTarget)closeModal();});
 
 document.getElementById("mSubmit").addEventListener("click",async()=>{
   const name=document.getElementById("rName").value.trim(),phone=document.getElementById("rPhone").value.trim();
   const msgEl=document.getElementById("mMsg"),btn=document.getElementById("mSubmit");
+  if(afterClose){closeModal();return;} // "You're in" tapped
   if(!name||!phone){msgEl.innerHTML=`<div class="mbox err">Please fill in both fields.</div>`;return;}
   if(/[^0-9]/.test(phone)){msgEl.innerHTML=`<div class="mbox err">Invalid number. Use digits only with no special symbols.</div>`;return;}
   if(!/^\d{7,15}$/.test(phone)){msgEl.innerHTML=`<div class="mbox err">Enter a valid phone number.</div>`;return;}
@@ -1023,7 +1046,7 @@ document.getElementById("mSubmit").addEventListener("click",async()=>{
     if(phone===phone2){msgEl.innerHTML=`<div class="mbox err">Partner's number must be different from yours.</div>`;return;}
   }
 
-  btn.disabled=true;btn.textContent="Saving…";msgEl.innerHTML="";
+  Motion.busy(btn,"Saving…");msgEl.innerHTML="";
   const ev=allEvents.find(e=>e.id===activeId);
   const status=activeMode==="waitlist"?"waitlist":"confirmed";
   // Partner mode: "Already registered" means an earlier try saved that person (e.g. the
@@ -1075,12 +1098,15 @@ document.getElementById("mSubmit").addEventListener("click",async()=>{
     } else {
       msgEl.innerHTML=`<div class="mbox info">⏳ You're on the waitlist! We'll WhatsApp you on <strong>${phone}</strong> if a slot opens up.</div>`;
     }
-    btn.textContent="Done ✓";
+    msgEl.scrollIntoView({block:"nearest",behavior:"smooth"});
+    Motion.done(btn,status==="waitlist"?"On the list":"You're in",0);btn.disabled=false;
     const hasPayLink=status==="confirmed"&&(bookingMode==="partner"?ev?.link2:ev?.link1);
-    setTimeout(()=>{closeModal();render();showToast(bookingMode==="partner"?"Both players registered!":status==="waitlist"?"Added to waitlist!":"RSVP saved — see you on court!");},hasPayLink?12000:5000);
+    const savedId=activeId,said=bookingMode==="partner"?"Both players registered!":status==="waitlist"?"Added to waitlist!":"RSVP saved — see you on court!";
+    const timer=setTimeout(closeModal,hasPayLink?12000:3500);
+    afterClose=()=>{clearTimeout(timer);refreshCard(savedId);showToast(said);};
   }catch(err){
     if(!isDup(err))window.DPC?.report("Games: register",err);
-    btn.disabled=false;btn.textContent=activeMode==="waitlist"?"Join Waitlist →":"I'm In →";
+    Motion.reset(btn,activeMode==="waitlist"?"Join Waitlist →":"I'm In →");
     msgEl.innerHTML=`<div class="mbox err">${err.message}</div>`;
   }
 });
@@ -1098,24 +1124,29 @@ function closeConfirm(){document.getElementById("confirmOverlay").classList.remo
 document.getElementById("confirmKeep").addEventListener("click",closeConfirm);
 document.getElementById("confirmOverlay").addEventListener("click",e=>{if(e.target===e.currentTarget)closeConfirm();});
 
-document.getElementById("confirmRemove").addEventListener("click",async()=>{
-  const btn=document.getElementById("confirmRemove");
-  btn.disabled=true;btn.textContent="Removing…";
+document.getElementById("confirmRemove").addEventListener("click",()=>removeMe(pendingRemoveId,pendingRemovePhone,document.getElementById("confirmRemove")));
+
+// Holding "Hold to remove" comes straight here; tapping it asks first.
+async function removeMe(id,ph,btn){
+  const label=btn.textContent,me=getMyRSVPs()[id],phone=me?.phone||findStoredRSVP(id,me)?.phone||ph||"";
+  Motion.busy(btn,"Removing…");
   try{
-    await Sheets.removeRSVP(pendingRemoveId,pendingRemovePhone);
-    allRSVPs=allRSVPs.filter(r=>!(sameEventId(r.eventId,pendingRemoveId)&&samePhone(r,pendingRemovePhone)));
-    clearMyRSVP(pendingRemoveId);closeConfirm();render();showToast("Removed from session.");
-  }catch(err){btn.disabled=false;btn.textContent="Yes, remove me";window.DPC?.report("Games: remove",err);window.DPC?DPC.toast("Couldn't remove you. Try again."):alert("Couldn't remove you. Try again.");}
-});
+    await Sheets.removeRSVP(id,phone);
+    allRSVPs=allRSVPs.filter(r=>!(sameEventId(r.eventId,id)&&samePhone(r,phone)));
+    clearMyRSVP(id);closeConfirm();Motion.reset(btn,label);refreshCard(id);showToast("Removed from session.");
+  }catch(err){Motion.reset(btn,label);window.DPC?.report("Games: remove",err);window.DPC?DPC.toast("Couldn't remove you. Try again."):alert("Couldn't remove you. Try again.");}
+}
 
 document.querySelector(".filter-bar").addEventListener("click",e=>{
   const b=e.target.closest(".fb");if(!b)return;
   document.querySelectorAll(".fb").forEach(x=>x.classList.remove("active"));
   b.classList.add("active");currentFilter=b.dataset.filter;render();
+  Motion.glide(b.parentNode,"active","games");b.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});
 });
 
 function showToast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),3200);}
 
+Motion.glide(document.querySelector(".filter-bar"),"active","games");
 load();
 </script>
 <div class="bottom-nav" role="navigation" aria-label="Primary">

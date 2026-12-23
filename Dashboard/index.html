@@ -381,6 +381,8 @@ body{
 }
 </style>
 <link rel="stylesheet" href="../tokens.css?v=3">
+<link rel="stylesheet" href="../motion.css?v=1">
+<script src="../motion.js?v=1"></script>
 </head>
 <body>
 
@@ -505,7 +507,7 @@ body{
 </script>
 
 <!-- Add your game: played or planned, friends confirm from a WhatsApp link (/play/) -->
-<a href="/play/" class="animate-fade-up-d2" style="display:flex;align-items:center;gap:14px;margin:0 20px 24px;padding:16px 18px;background:#fff;color:inherit;border:1px solid var(--border-soft,rgba(0,0,0,.08));border-radius:var(--radius);text-decoration:none">
+<a href="/play/" class="tap animate-fade-up-d2" style="display:flex;align-items:center;gap:14px;margin:0 20px 24px;padding:16px 18px;background:#fff;color:inherit;border:1px solid var(--border-soft,rgba(0,0,0,.08));border-radius:var(--radius);text-decoration:none">
   <span style="width:40px;height:40px;border-radius:12px;background:var(--accent-light);display:flex;align-items:center;justify-content:center;flex:none">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
   </span>
@@ -690,7 +692,7 @@ async function bootstrapDashboard(){
   logVisit(session.savedPhone);
   const cached=loadCache(session.savedPhone);
   if(cached){currentPlayer=cached.player;allMatches=cached.matches;render();return;}
-  setRefreshState(true);
+  setRefreshState(true);loading(true);
   try{const{player,matches,ok}=await fetchFromAPI(session.savedPhone);lastFetchOk=ok;if(!ok)window.DPC?.report("Dashboard: load",new Error("No data source answered"));currentPlayer=player;allMatches=matches;if(ok&&hasPlayerData(player,matches))saveCache(session.savedPhone,player,matches);render();}finally{setRefreshState(false);}
   localStorage.setItem(SESSION_KEY,JSON.stringify(currentPlayer));localStorage.setItem(SESSION_SAVED_AT_KEY,String(Date.now()));
 }
@@ -700,6 +702,11 @@ async function handleRefresh(){
   setRefreshState(true);
   try{const{player,matches,ok}=await fetchFromAPI(session.savedPhone);lastFetchOk=ok;if(!ok){window.DPC?.report("Dashboard: refresh",new Error("No data source answered"));window.DPC?.toast("Couldn't refresh your stats. Try again.");}currentPlayer=player;allMatches=matches;clearDataCache();if(ok&&hasPlayerData(player,matches))saveCache(session.savedPhone,player,matches);render();}finally{setRefreshState(false);}
   localStorage.setItem(SESSION_KEY,JSON.stringify(currentPlayer));localStorage.setItem(SESSION_SAVED_AT_KEY,String(Date.now()));
+}
+// First visit on this phone: grey shapes until the numbers arrive.
+function loading(on){
+  ['statRank','statMatches','statPoints'].forEach(id=>document.getElementById(id)?.classList.toggle('sk',on));
+  if(on)document.getElementById('matchList').innerHTML='<div class="match-card" aria-hidden="true"><div class="match-card-top"><span class="match-date sk">00 Month</span><span class="match-rank sk">#0</span></div><div class="match-card-body"><div class="match-card-title sk">Americano 000</div><div class="match-card-score sk">000</div></div></div>'.repeat(3);
 }
 function setRefreshState(loading){const b=document.getElementById('refreshBtn');if(!b)return;b.disabled=loading;b.classList.toggle('spinning',loading);}
 function handleLogout(){clearStoredSession();clearDataCache();sessionStorage.removeItem('dpcDemo');window.location.href='/login/';}
@@ -715,7 +722,7 @@ function animateRing(rating){
   const circumference = 2 * Math.PI * 70;
   const offset = circumference - (pct * circumference);
   setTimeout(() => { circle.style.strokeDashoffset = offset; }, 300);
-  document.getElementById('ringValue').textContent = rating.toFixed(1);
+  Motion.count(document.getElementById('ringValue'), rating, 2); // 2 decimals, as on the leaderboard: one game moves it by hundredths
 }
 
 function renderForm(){
@@ -766,6 +773,7 @@ function monthlyAvg(rows){
   }));
 }
 
+const fade=color=>ctx=>{const c=ctx.chart.ctx.createLinearGradient(0,0,0,220);c.addColorStop(0,color+'25');c.addColorStop(1,color+'00');return c;};
 function renderChart(mode){
   const ctx=document.getElementById('perfChart');
   let labels,data,label,color='#2e4e8e',yReverse=false;
@@ -791,6 +799,13 @@ function renderChart(mode){
   }
   labels=h.map(x=>x.label);
 
+  // Same chart, new numbers: the line moves to its new shape.
+  if(perfChart&&perfChart.data.labels.length===labels.length){
+    const ds=perfChart.data.datasets[0];
+    perfChart.data.labels=labels;ds.data=data;ds.label=label;ds.borderColor=ds.pointBackgroundColor=color;
+    ds.backgroundColor=fade(color);
+    perfChart.options.scales.y.reverse=yReverse;perfChart.update();return;
+  }
   if(perfChart){perfChart.destroy();perfChart=null;}
   perfChart=new Chart(ctx,{
     type:'line',
@@ -799,7 +814,7 @@ function renderChart(mode){
       datasets:[{
         label,data,
         borderColor:color,
-        backgroundColor:(ctx)=>{const c=ctx.chart.ctx.createLinearGradient(0,0,0,220);c.addColorStop(0,color+'25');c.addColorStop(1,color+'00');return c;},
+        backgroundColor:fade(color),
         borderWidth:2.5,
         pointBackgroundColor:color,
         pointBorderColor:'#fff',
@@ -812,7 +827,7 @@ function renderChart(mode){
       }]
     },
     options:{
-      responsive:true,maintainAspectRatio:false,
+      responsive:true,maintainAspectRatio:false,animation:Motion.calm?false:{duration:500,easing:'easeOutQuart'},
       interaction:{mode:'index',intersect:false},
       plugins:{
         legend:{display:false},
@@ -835,6 +850,7 @@ function switchChart(mode,btn){
   chartMode=mode;
   document.querySelectorAll('.chart-tab').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
+  Motion.glide(btn.parentNode,'active','chart');
   renderChart(mode);
 }
 
@@ -941,7 +957,7 @@ function buildMatchCard(m,i){
         <div class="match-card-score ${isPodium?'up':''}">${scoreVal}</div>
       </div>
     </div>
-    <div class="match-expand" id="expand-${i}">${expandHtml}</div>
+    <div class="match-expand" id="expand-${i}"><div class="mx"><div>${expandHtml}</div></div></div>
   </div>`;
 }
 
@@ -954,7 +970,7 @@ function toggleExpand(idx){
     if(!isOpen){
       el.classList.add('open');
       // Scroll into view smoothly
-      setTimeout(()=>{el.scrollIntoView({behavior:'smooth',block:'nearest'});},50);
+      setTimeout(()=>{el.scrollIntoView({behavior:'smooth',block:'nearest'});},380); // once it has opened
     }
   }
 }
@@ -1021,6 +1037,7 @@ function renderLoadError(){
 }
 
 function render(){
+  loading(false);
   if(!playerInRecords()){ lastFetchOk ? renderNotFound() : renderLoadError(); return; }
   document.getElementById('heroName').textContent=currentPlayer.name||'—';
   document.getElementById('heroAvatar').textContent=initialsOf(currentPlayer.name);
@@ -1046,6 +1063,7 @@ function render(){
   if(matchesTrendEl) matchesTrendEl.textContent = '+' + recent30.length + ' this month';
 }
 
+Motion.glide(document.querySelector('.chart-tabs'),'active','chart');
 bootstrapDashboard();
 </script>
 <script src="/site-footer.js?v=4" defer></script>
