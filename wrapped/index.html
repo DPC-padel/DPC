@@ -4,9 +4,9 @@
 <script src="../errors.js?v=1"></script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<title>Padel Wrapped 2026 · Delhi//PadelCollective</title>
+<title>Padel Wrap 2026 · Delhi//PadelCollective</title>
 <meta name="description" content="Your year on court with Delhi Padel Collective."/>
-<meta property="og:title" content="Padel Wrapped 2026"/>
+<meta property="og:title" content="Padel Wrap 2026"/>
 <meta property="og:description" content="A year on court with Delhi Padel Collective. Tap to open."/>
 <meta property="og:image" content="https://www.padelcollectiveindia.com/wrapped/og.png"/>
 <meta property="og:url" content="https://www.padelcollectiveindia.com/wrapped/"/>
@@ -40,7 +40,7 @@ section{container-type:size}.log{--u:min(100cqw / 360,100cqh / 640);position:abs
 </style>
 </head>
 <body>
-<main id="st" aria-label="Your Padel Wrapped 2026"></main>
+<main id="st" aria-label="Your Padel Wrap 2026"></main>
 <script>
 const SB = { url: 'https://zruqzybdpniofxbcwuat.supabase.co', key: 'sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy' };
 const H = { apikey: SB.key, Authorization: `Bearer ${SB.key}`, 'Content-Type': 'application/json' };
@@ -313,14 +313,14 @@ async function picture(){
   const im = new Image(); im.src = src; await im.decode();
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d');
   g.drawImage(im, 0, 0, 1080, 1920); await new Promise(r => setTimeout(r, 250)); g.drawImage(im, 0, 0, 1080, 1920); // Safari paints the font only from the second draw
-  return new Promise(r => c.toBlob(b => r(new File([b], 'DPC Wrapped 2026.png', { type: 'image/png' })), 'image/png'));
+  return new Promise(r => c.toBlob(b => r(new File([b], 'DPC Wrap 2026.png', { type: 'image/png' })), 'image/png'));
 }
 // ── share link: opens this player's Wrapped without a login, view only (supabase/wrapped-share.sql) ──
 let LINK = null;
 const shareCode = async key => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wrapped:' + key)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 async function share(){
   if (!LINK) return sharePic();
-  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { return await navigator.share({ title: 'My Padel Wrapped 2026', text: 'My 2026 on court with Delhi Padel Collective.', url: LINK }); } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { return await navigator.share({ title: 'My Padel Wrap 2026', text: 'My 2026 on court with Delhi Padel Collective.', url: LINK }); } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(LINK); window.DPC?.toast('Link copied. Paste it anywhere.'); } catch (e) { prompt('Copy your link', LINK); }
 }
 async function sharePic(){
@@ -348,15 +348,15 @@ async function noWorries(phone, asked = byPhone(phone)){
 }
 const OOPS = 'Double fault, and it’s ours. Take another serve in a minute.';
 function login(forgot, was = '', msg = ''){
-  const [title, sub] = forgot ? ['No worries.', 'Your number is enough for Wrapped.'] : ['Log in.', 'Your 2026 is ready to play.'];
+  const [title, sub, go] = forgot ? ['No worries.', 'We’ll still serve your Wrap.', 'Continue'] : ['Log in.', 'Your 2026 is ready to play.', 'Show my year'];
   SC = [() => [PINK, mark(INK) + `<g transform="translate(270 ${590}) rotate(24) scale(1.05)">${racket(RED, PINK, INK)}</g>` + big(title, 24, 116, 62, INK, 'class="rise"') + sm(sub, 24, 146, INK, '', 18)]]; st.replaceChildren(); show(0);
-  st.lastElementChild.insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label>${forgot ? '' : '<label>Password<input name="password" type="password" autocomplete="current-password"></label>'}<p role="alert"></p><button>Show my year</button><a href="#" data-swap>${forgot ? 'I remember my password' : 'Forgot password?'}</a>${forgot ? '<a href="../login/?tab=forgot">Set a new password</a>' : ''}</form>`);
+  st.lastElementChild.insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label>${forgot ? '' : '<label>Password<input name="password" type="password" autocomplete="current-password"></label>'}<p role="alert"></p><button>${go}</button><a href="#" data-swap>${forgot ? 'I remember my password' : 'Forgot password?'}</a>${forgot ? '<a href="../login/?tab=forgot">Set a new password</a>' : ''}</form>`);
   const f = st.querySelector('.log'), p = f.querySelector('p'), b = f.querySelector('button');
-  f.querySelector('[data-swap]').onclick = e => { e.preventDefault(); e.stopPropagation(); const v = tidy(f.phone.value); if (!forgot && v) noWorries(v); else login(!forgot, v); };
+  f.querySelector('[data-swap]').onclick = e => { e.preventDefault(); e.stopPropagation(); const v = tidy(f.phone.value); login(!forgot, v); };
   f.phone.value = was; p.textContent = msg;
   if (forgot) f.lastElementChild.onclick = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} };
   let asked = null; // set after a wrong password: the button becomes Continue, until they type again
-  f.oninput = () => { if (asked) { asked = null; p.textContent = ''; b.textContent = 'Show my year'; } };
+  f.oninput = () => { if (asked) { asked = null; p.textContent = ''; b.textContent = go; } };
   f.onsubmit = async e => {
     e.preventDefault(); const phone = f.phone.value = tidy(f.phone.value), secret = forgot ? '' : f.password.value; p.textContent = '';
     if (!phone || !forgot && !secret) return p.textContent = `Enter your phone number${forgot ? '' : ' and password'}.`;
@@ -367,14 +367,14 @@ function login(forgot, was = '', msg = ''){
       const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'login', phone, password: secret }) });
       if (!a.success) {
         if (/not found/i.test(a.message)) return p.textContent = 'We can’t find that number. Use the one you registered with.';
-        p.innerHTML = `<b>${/incorrect/i.test(a.message) ? 'Wrong password.' : 'No password set yet.'}</b> Don’t worry, we’ll still serve your Wrapped. Change it later.`;
+        p.innerHTML = `<b>${/incorrect/i.test(a.message) ? 'Wrong password.' : 'No password set yet.'}</b> Don’t worry, we’ll still serve your Wrap. Change it later.`;
         asked = byPhone(phone); asked.catch(() => {}); // fetched while they read, so Continue is quick
         return;
       }
       Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));
       load();
     } catch (err) { window.DPC?.report('Wrapped: login', err); p.textContent = OOPS; }
-    finally { b.disabled = false; b.textContent = asked ? 'Continue' : 'Show my year'; }
+    finally { b.disabled = false; b.textContent = asked ? 'Continue' : go; }
   };
 }
 const json = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error(`${r.status} ${u.split('?')[0]}`); return r.json(); };
@@ -393,7 +393,7 @@ async function load(said){
     waiting();
     try { peek = await json(`${SB.url}/rest/v1/rpc/wrapped_shared`, { method: 'POST', headers: H, body: JSON.stringify({ t: code }) }); }
     catch (e) { window.DPC?.report('Wrapped: shared link', e); return note('Out.', 'Second', 'serve?', ['We couldn’t load', 'this year.'], 'Try again', load); }
-    if (!peek) return note('Out.', 'Wrong', 'court.', ['This link doesn’t', 'open a Wrapped.'], 'See yours', () => location.href = '/wrapped/');
+    if (!peek) return note('Out.', 'Wrong', 'court.', ['This link doesn’t', 'open a Wrap.'], 'See yours', () => location.href = '/wrapped/');
     peek.shared = true;
   }
   const key = localStorage.getItem('dpcDashKey');
