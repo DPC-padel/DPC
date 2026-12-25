@@ -679,12 +679,19 @@ function hasValidSession() {
   return true;
 }
 
+// Back to the page that asked for a login (Wrapped), otherwise the dashboard.
+function goAfterLogin() {
+  const next = sessionStorage.getItem('dpcNext');
+  sessionStorage.removeItem('dpcNext');
+  window.location.href = next === 'wrapped' ? '../wrapped/' : '../Dashboard/';
+}
+
 function saveSessionAndRedirect(player, phone, key) {
   localStorage.setItem(DASH_KEY, key || '');
   localStorage.setItem(SESSION_KEY, JSON.stringify(player));
   localStorage.setItem(SESSION_PHONE_KEY, phone);
   localStorage.setItem(SESSION_SAVED_AT_KEY, String(Date.now()));
-  window.location.href = '../Dashboard/';
+  goAfterLogin();
 }
 
 // ─── LOGIN ────────────────────────────────────────────────
@@ -866,7 +873,7 @@ function handleLogout() {
 
 function redirectIfLoggedIn() {
   if (hasValidSession()) {
-    window.location.href = '../Dashboard/';
+    goAfterLogin();
   }
 }
 

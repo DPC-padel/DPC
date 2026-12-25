@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../errors.js?v=1"></script>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Padel Wrapped 2026 · Delhi//PadelCollective</title>
+<meta name="description" content="Your year on court with Delhi Padel Collective."/>
+<meta name="robots" content="noindex"/>
+<meta name="theme-color" content="#17120f"/>
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin/>
+<link rel="preconnect" href="https://zruqzybdpniofxbcwuat.supabase.co" crossorigin/>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}html,body{height:100%;background:#17120f;overflow:hidden}body{display:grid;place-items:center}
+#st{position:relative;width:100vw;height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:pointer}
+@media(min-width:600px){#st{height:94vh;width:auto;aspect-ratio:9/16;border-radius:20px}}
+section{position:absolute;inset:0}section svg.m{width:100%;height:100%;overflow:visible;display:block}
+.in{animation:wipe .65s cubic-bezier(.6,0,.2,1) both}@keyframes wipe{from{clip-path:circle(0 at var(--x) var(--y))}to{clip-path:circle(150% at var(--x) var(--y))}}
+text{font-family:Archivo,Arial,sans-serif;font-weight:900;font-stretch:125%;letter-spacing:-.035em}text.s{font-weight:650;font-stretch:100%;letter-spacing:-.005em}text.w{font-family:Berling;font-weight:700;letter-spacing:-.02em}
+
+.pop,.rise,.drop,.swing,.bnc,.flip,.spin,.arc{transform-box:fill-box;transform-origin:center}
+.pop{animation:pop .45s cubic-bezier(.3,1.7,.5,1) both}@keyframes pop{from{transform:scale(0)}}
+.rise{animation:rise .55s cubic-bezier(.2,.9,.3,1) both}@keyframes rise{from{transform:translateY(60px);opacity:0}}
+.drop{animation:drop .6s cubic-bezier(.4,1.35,.6,1) both}@keyframes drop{from{transform:translateY(-520px)}}
+.swing{transform-origin:50% 100%;animation:swing .9s .15s cubic-bezier(.3,1.5,.5,1) both}@keyframes swing{from{transform:rotate(70deg)}}
+.bnc{animation:bnc .62s cubic-bezier(.3,0,.7,1) infinite alternate}@keyframes bnc{from{transform:translateY(0) scale(1.12,.88)}15%{transform:translateY(-14px) scale(1)}to{transform:translateY(-105px)}}
+.flip{animation:flip .95s cubic-bezier(.3,1.2,.4,1) both}@keyframes flip{from{transform:perspective(900px) rotateY(-200deg) scale(.5)}}
+.spin{animation:spin 26s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.arc{offset-rotate:0deg;animation:arc 1s cubic-bezier(.35,.1,.6,1) both}@keyframes arc{from{offset-distance:0%}to{offset-distance:100%}}
+.gl{cursor:pointer}@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+
+.fill .pop{animation:fill 2.6s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes fill{0%{transform:scale(0)}14%,72%{transform:scale(1)}86%,100%{transform:scale(0)}}/* Archivo, SIL Open Font License 1.1, github.com/Omnibus-Type/Archivo */
+@font-face{font-family:Archivo;src:url(archivo.woff2) format('woff2');font-weight:600 900;font-stretch:100% 125%;font-display:swap}
+.gl:focus-visible{outline:3px solid #fffdfa}
+</style>
+</head>
+<body>
+<main id="st" aria-label="Your Padel Wrapped 2026"></main>
+<script>
+const SB = { url: 'https://zruqzybdpniofxbcwuat.supabase.co', key: 'sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy' };
+const H = { apikey: SB.key, Authorization: `Bearer ${SB.key}`, 'Content-Type': 'application/json' };
+const st = document.getElementById('st');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const low = s => String(s || '').trim().toLowerCase();
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const n = v => Number(v) || 0;
+const pl = (k, w) => `${k} ${w}${k === 1 ? '' : w.endsWith('ch') ? 'es' : 's'}`;
+const ord = k => k + (k % 100 > 10 && k % 100 < 14 ? 'th' : ['th','st','nd','rd'][k % 10] || 'th');
+const fix = r => Number(r).toFixed(2).replace(/0$/, '');
+
+// ── numbers ──
+// A venue's table already counts games from Break Point and First Serve together, so only the home venue is read (adding both would double).
+const BOARDS = { breakpoint: ['breakPoint', 'Break Point', 'breakPointOverall', 'breakPointAmericano', 'breakPointTournament'],
+                 firstserve: ['firstServe', 'First Serve', 'rankings', 'firstServe', 'tournamentScores'] };
+function wrap(player, matches, boards, dpl){
+  const v = low(player.venue || matches[0]?.venue).replace(/\s/g, '');
+  const at = matches.find(m => low(m.venue).replace(/\s/g, '') === v);
+  const names = [at?.playerName, player.name].filter(Boolean).map(low);
+  let B = BOARDS[v], row = null;
+  for (const b of [B, ...Object.values(BOARDS)]) if (b && !row) { row = (boards[b[0]]?.[b[2]] || []).find(r => names.includes(low(r.Name))); if (row) B = b; }
+  const mine = league(dpl, [row?.Name, player.name, session().name]);
+  if (!row) return only(player, mine);
+  const me = low(row.Name), T = boards[B[0]], find = k => (T[k] || []).find(r => low(r['Player Name']) === me) || {};
+  const am = n(find(B[3]).MP), tr = find(B[4]), tm = n(tr.MP), won = n(tr.won), gf = n(tr['F Pts']), ga = n(tr['A pts']);
+  const total = am + tm;
+  if (!total) return only(player, mine);
+  // Everyone in the community once, by name, with the matches they played.
+  const all = {}; Object.values(BOARDS).forEach(b => (boards[b[0]]?.[b[2]] || []).forEach(r => { const k = low(r.Name); all[k] = Math.max(all[k] || 0, n(r['Matches played'])); }));
+  const counts = Object.values(all).filter(Boolean);
+  const same = (T[B[4]] || []).filter(r => n(r.MP) >= tm), rate = r => n(r.won) / n(r.MP);
+  // Rank as the leaderboard shows it: 2+ matches, by points.
+  const q = T[B[2]].filter(r => n(r['Matches played']) >= 2), pts = r => Math.round(n(r.Score));
+  const rank = n(row['Matches played']) >= 2 ? 1 + q.filter(r => pts(r) > pts(row)).length : null;
+  const best = matches.filter(m => m.matchType === 'Americano' && n(m.rank)).map(m => ({ rank: n(m.rank), of: (m.opponents || []).length + 1, date: m.date })).sort((a, b) => a.rank - b.rank || b.of - a.of)[0];
+  const w = { name: (player.name || row.Name).trim().split(/\s+/)[0], venue: B[1], am, tm, won, gf, ga, total, rank, best, rating: n(row.Rating),
+    players: counts.length, fewer: counts.filter(c => c < total).length, same: same.length, asOften: same.filter(r => rate(r) >= won / tm).length,
+    curve: curve(player.ratingHistory, n(row.Rating)), avg: n(row['Win rate']), dpl: mine };
+  const tt = (T[B[4]] || []).filter(r => n(r.MP)), mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+  w.avgM = mean(counts); w.avgT = mean(tt.map(r => n(r.MP))); w.avgWin = tt.reduce((x, r) => x + n(r.won), 0) / (tt.reduce((x, r) => x + n(r.MP), 0) || 1);
+  w.top3 = matches.filter(m => m.matchType === 'Americano' && n(m.rank) && n(m.rank) <= 3).length;
+  const sets = matches.filter(m => m.matchType === 'Tournament').map(m => { const x = String(m.score || '').match(/^\s*(\d+)(?:\.0)?\s*-\s*(\d+)(?:\.0)?\s*$/); return x && { a: +x[1], b: +x[2], date: m.date }; }).filter(Boolean);
+  w.close = sets.filter(x => Math.abs(x.a - x.b) === 1);
+  const c = w.curve.p; w.gain = +(c.at(-1).r - c[0].r).toFixed(2);
+  let hi = c[0].r, lo = null; w.back = 0; c.forEach(x => { if (lo !== null) w.back = Math.max(w.back, x.r - lo); if (x.r <= hi - .03) lo = lo === null ? x.r : Math.min(lo, x.r); hi = Math.max(hi, x.r); }); w.back = +w.back.toFixed(2);
+  w.key = low(row.Name); w.pod = titles(low(row.Name), dpl); w.wins = w.pod.filter(p => p.first).length;
+  w.cards = earned(w); w.shot = padelName(w);
+  return w;
+}
+// Played the league but no DPC match yet: a short story with the league record.
+const only = (player, dpl) => dpl && { name: String(player.name || session().name || 'Player').trim().split(/\s+/)[0], dpl, short: true };
+const session = () => { try { return JSON.parse(localStorage.getItem('dpcPlayerSession')) || {}; } catch (e) { return {}; } };
+// "27.05.2026, 3; 04.06.2026, 3.1" → points. A jump over 0.5 is a change of venue scale, not form: start after it.
+function curve(h, now){
+  let p = String(h || '').split(';').map(x => { const m = x.match(/(\d+)\.(\d+)\.(\d{4}),\s*([\d.]+)/); return m && { t: Date.UTC(m[3], m[2] - 1, m[1]), m: m[2] - 1, r: n(m[4]) }; }).filter(x => x && x.r);
+  const today = new Date(); p.push({ t: Math.min(today, Date.UTC(2026, 11, 31)), m: today.getUTCFullYear() > 2026 ? 11 : today.getUTCMonth(), r: now });
+  for (let i = p.length - 1; i > 0; i--) if (Math.abs(p[i].r - p[i-1].r) > .5) { p = p.slice(i); break; }
+  const gain = {}; p.forEach((x, i) => { if (i) gain[x.m] = (gain[x.m] || 0) + x.r - p[i-1].r; });
+  return { p, jumps: Object.keys(gain).filter(m => gain[m] >= .05).sort((a, b) => gain[b] - gain[a]).slice(0, 2).sort((a, b) => a - b).map(m => MONTHS[m].toLowerCase()) };
+}
+// League record, only on an exact full-name match (names.json links the leaderboard's short names).
+function league(d, names){
+  if (!d) return null;
+  const full = names.filter(Boolean).map(x => low(d.names[low(x)] ?? x)).filter(Boolean);
+  for (const t of d.teams) for (const p of t.squad) if (full.includes(low(p.n))) {
+    let mp = 0, w = 0;
+    d.ties.forEach(x => x.matches.forEach(m => { if (m.nr || m.wo || !m.ap) return;
+      [[m.hp, x.home], [m.ap, x.away]].forEach(([pair, team]) => { if (String(pair).split(' & ').some(y => low(y) === low(p.a || p.n))) { mp++; if (m.winner === team) w++; } }); }));
+    return mp ? { team: t.name, crest: t.crest, finish: t.finish, mp, w } : null;
+  }
+  return null;
+}
+
+// ── cards: 8 exist, every player gets 3 to 6. s >= 1 means earned outright; below that it is a "Next up" card, used only to reach 3. ──
+const pct = x => Math.round(x * 100) + '%', short = d => String(d || '').replace(/^0/, '').replace(/ \d{4}$/, ''), up2 = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2);
+// DPC tournament finals this player was in, wins first
+const titles = (me, dpl) => (dpl?.titles || []).flatMap(([event, date, win, ru]) => [[win, true], [ru, false]].filter(([p]) => p.some(x => low(x) === me)).map(([p, first]) => ({ event, date, first, mate: p.find(x => low(x) !== me).replace(/^PB /, '').split(' ')[0] }))).sort((a, b) => b.first - a.first);
+const below = w => Math.min(99, Math.floor(100 * w.fewer / w.players)) + '%';
+const RULES = {
+  closer: { how: 'Win 60% of your tournament matches.', f: w => w.won && { s: w.tm < 2 ? .5 : w.won / w.tm >= .6 ? 2 + w.won / w.tm : w.won / w.tm / .6, tiles: [[`${w.won} of ${w.tm}`, 'matches won'], [pct(w.won / w.tm), 'win rate']], viz: vs('You', w.won / w.tm, 'Avg', w.avgWin, pct, 1), why: ['Win rate against the', `${w.venue} average.`] } },
+  regular: { how: 'Play 8 matches in a year.', f: w => ({ s: w.total / 8, tiles: [[w.total, w.total === 1 ? 'match' : 'matches'], w.fewer >= w.players * .3 ? [below(w), 'played less'] : [Math.max(0, 8 - w.total), 'more to earn it']], viz: vs('You', w.total, 'Avg', w.avgM, x => +x.toFixed(1)), why: w.fewer >= w.players * .3 ? ['You are above', `${below(w)} of DPC players.`] : ['Matches played against', 'the DPC average.'] }) },
+  climber: { how: 'Lift your rating by 0.15.', f: w => ({ s: w.gain >= 0 ? Math.max(.2, w.gain / .15) : .02, tiles: [[w.rating.toFixed(2), 'rating now'], w.curve.p.length > 1 && w.gain ? [up2(w.gain), `since ${MONTHS[w.curve.p[0].m]}`] : [w.venue, 'home court']], viz: spark(w), why: w.gain > 0 ? ['Your rating, from', `${fix(w.curve.p[0].r)} to ${fix(w.curve.p.at(-1).r)}.`] : ['Your rating line.', '2027 can point up.'] }) },
+  runner: { how: 'Finish top 3 in an americano.', f: w => w.best && { s: w.best.rank <= 3 ? 2.2 - w.best.rank * .4 : .6 - w.best.rank * .03, tiles: [[`${ord(w.best.rank)}`, `out of ${w.best.of} players`], w.top3 ? [w.top3 === 1 ? 'Once' : `${w.top3} times`, 'in the top 3'] : [w.am, w.am === 1 ? 'americano' : 'americanos']], viz: places(w.best), why: ['Your best americano', `finish, on ${short(w.best.date)}.`] } },
+  nail: { how: 'Play a match decided by one game.', f: w => { const g = w.gf + w.ga; return w.tm && g && { s: w.close.length ? 1 + w.close.length * .15 : w.tm >= 2 && Math.abs(w.gf / g - .5) <= .05 ? 1 : .15, tiles: [w.close.length ? [w.close.length, w.close.length === 1 ? 'one-game match' : 'one-game matches'] : [Math.abs(w.gf - w.ga), 'games between it all'], w.close.length ? [`${w.close[0].a}–${w.close[0].b}`, short(w.close[0].date)] : [g, 'games played']], viz: split(w.gf, w.ga, 'won', 'lost'), why: ['Tournament games', 'won and lost.'] }; } },
+  comp: { how: 'Play 4 tournament matches.', f: w => { const ru = w.pod.length - w.wins; return (w.tm || w.pod.length) && { s: w.pod.length ? 5 : w.tm / 4,
+    tiles: w.pod.length ? [w.wins ? [pl(w.wins, 'title'), ru ? ru === 1 ? 'and one 2nd place' : `and 2nd ${ru} times` : `${w.pod[0].event}`] : ['2nd', w.pod[0].event], [w.tm, w.tm === 1 ? 'match played' : 'matches played']] : [[w.tm, w.tm === 1 ? 'match played' : 'matches played'], [w.won, w.won === 1 ? 'match won' : 'matches won']],
+    viz: w.pod.length ? w.pod.slice(0, 2).map((p, i) => podRow(p, i * 27)).join('') : vs('You', w.tm, 'Avg', w.avgT, x => +x.toFixed(1)),
+    why: w.pod.length ? [w.pod.length > 2 ? `And ${pl(w.pod.length - 2, 'more final')}.` : w.pod.length > 1 ? 'Two DPC finals.' : 'DPC tournament', w.pod.length > 2 ? 'Save some for us.' : w.pod.length > 1 ? 'One busy year.' : w.wins ? 'champion.' : 'finalist.'] : ['Tournament matches against', `the ${w.venue} average.`] }; } },
+  all: { how: 'Play 2 americanos and 2 tournament matches.', f: w => ({ s: Math.min(w.am, w.tm) / 2 || .05, tiles: [[w.am, w.am === 1 ? 'americano' : 'americanos'], [w.tm, 'in tournaments']], viz: split(w.am, w.tm, 'americano', 'tournament'), why: w.am && w.tm ? ['How your year', 'was split.'] : ['One half done.', `Try ${w.am ? 'a tournament' : 'an americano'} next.`] }) },
+  fresh: { how: 'Be in your first 4 matches.', f: w => w.total <= 4 && { s: 1.5, tiles: [[w.total, w.total === 1 ? 'match in the book' : 'matches in the book'], [w.rating.toFixed(2), 'rating now']], viz: dots(w.total, 8), why: [`${8 - w.total} more and you are`, 'a Regular.'] } },
+};
+function earned(w){
+  const all = Object.keys(RULES).map(k => ({ k, ...(RULES[k].f(w) || { s: 0 }) })).filter(c => c.s > 0).sort((a, b) => b.s - a.s);
+  const own = all.filter(c => c.s >= 1).slice(0, 6);
+  return own.concat(all.filter(c => c.s < 1).slice(0, Math.max(0, 3 - own.length)));
+}
+// ── padel name: how you play + the shot you are, each with its reason ──
+const SHOTS = {
+  Serve: ['Every point starts with one.', 'M70-42Q150-92 250 0Q290-52 336-34L322 0'], Remate: ['The smash that ends the point.', 'M118-128L250 0Q290-150 372-176'],
+  Bajada: ['Off the back glass, defence into attack.', 'M24-60L58-112L205-48L292 0Q312-26 336-20'], Chiquita: ['Soft, low and right at their feet.', 'M84-26Q188-84 240-6'],
+  Volley: ['Taken early, up at the net.', 'M146-62L286 0Q310-26 336-18'], Globo: ['The lob. Everyone looks up.', 'M60-30Q180-330 296 0Q316-34 336-26'], Contrapared: ['Off your own glass. It always comes back.', 'M92-38L24-58Q150-236 288 0'],
+};
+function padelName(w){
+  const r = w.tm ? w.won / w.tm : 0, m = w.tm ? (w.gf - w.ga) / w.tm : 0;
+  const p = w.pod[0], first = [[w.wins, 'Champion', p && `Won ${p.event} with ${p.mate}.`], [w.tm >= 4 && r >= .75, 'Ice Cold', `${w.won} of ${w.tm} tournament matches won.`], [p, 'Silver', p && `2nd at ${p.event} with ${p.mate}.`], [w.best?.rank === 1, 'Golden', w.best && `1st of ${w.best.of} in an americano.`], [w.gain >= .25, 'Rising', `Rating up ${w.gain.toFixed(2)} this year.`],
+    [w.total >= 12, 'Tireless', `${w.total} matches in one year.`], [w.close.length, 'Fearless', `${pl(w.close.length, 'match')} decided by one game.`], [w.best && w.best.rank <= 3, 'Smooth', w.best && `${ord(w.best.rank)} of ${w.best.of} in an americano.`],
+    [w.tm >= 2 && r >= .5, 'Sharp', `${w.won} of ${w.tm} tournament matches won.`], [w.total <= 2 && w.best && w.best.rank <= w.best.of / 2, 'Quick Start', w.best && `${ord(w.best.rank)} of ${w.best.of}, and only just started.`], [w.total === 2, 'Warm Up', '2 matches in. Just getting loose.'], [w.total === 1, 'First Ball', 'Your first DPC match is done.'], [w.total >= 5, 'Loyal', `${w.total} matches in one year.`], [1, 'Steady', `Rated ${w.rating.toFixed(2)} at ${w.venue}.`]].find(x => x[0]);
+  const shot = [[w.total <= 2, 'Serve', `You have just started: ${pl(w.total, 'match')}.`], [w.tm >= 2 && m >= 2, 'Remate', `You win by ${m.toFixed(1)} games a match.`], [w.back >= .05, 'Bajada', `Your rating dipped, then rose ${w.back.toFixed(2)}.`],
+    [w.tm >= 2 && r >= .6, 'Volley', `You finish: ${pct(r)} of tournament matches won.`], [w.tm >= 2 && Math.abs(m) <= 1, 'Chiquita', `Fine margins: ${w.gf} games won, ${w.ga} lost.`], [w.am > w.tm, 'Globo', `You keep it going: ${pl(w.am, 'americano')}.`],
+    [w.tm, 'Contrapared', `You kept coming back: ${pl(w.tm, 'tournament match')}.`], [1, 'Globo', `You keep it going: ${pl(w.total, 'match')}.`]].find(x => x[0]);
+  return { first: first[1], shot: shot[1], why: [first[2], shot[2]] };
+}
+
+// ── drawing ──
+const INK = '#17120f', PINK = '#f7a8cf', RED = '#e8432b', GRN = '#0d4a38', SKY = '#a9d5f7', LIL = '#cbb6fb', WHT = '#fffdfa', BALL = '#def046', ORG = '#ff9a3d';
+const T = (s, x, y, z, f = INK, o = '') => `<text x="${x}" y="${y}" font-size="${z}" fill="${f}" ${o}>${s}</text>`, sm = (s, x, y, f = INK, o = '', z = 16) => T(s, x, y, z, f, `class="s" ${o}`);
+const big = (s, x, y, z, f, o = '', max = 312) => T(s, x, y, z, f, `data-max="${max}" ${o}`), d = n => `style="animation-delay:${n}s"`;
+const ball=(x,y,r,o='',c=BALL,l=WHT)=>`<g ${o}><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><path d="M${x-r*.78} ${y-r*.62}Q${x-r*.05} ${y} ${x-r*.78} ${y+r*.62}M${x+r*.78} ${y-r*.62}Q${x+r*.05} ${y} ${x+r*.78} ${y+r*.62}" fill="none" stroke="${l}" stroke-width="${r*.15}" stroke-linecap="round"/></g>`;
+const holes=n=>{for(let g=30;;g-=1){const p=[];for(let j=-9;j<10;j++)for(let i=-9;i<10;i++){const x=(i+(j&1)/2)*g,y=j*g*.87;if((x/82)**2+(y/90)**2<1)p.push([x,y])}if(p.length>=Math.max(n+6,34)||g<9)return{p:p.sort((a,b)=>b[1]-a[1]||a[0]-b[0]),r:g*.27}}};
+const racket=(body,hole,edge,on=0,oc=BALL,t0=.5)=>{const h=holes(on);return `<path d="M-19 118L-15 250Q0 258 15 250L19 118Z" fill="${edge}"/><path d="M-17 178L17 170M-16.500 198L16.500 190M-16 218L16 210M-15 238L15 230" stroke="${body}" stroke-width="4"/><path d="M0-122C70-122 112-74 110-10C108 52 62 88 24 138H-24C-62 88-108 52-110-10C-112-74-70-122 0-122Z" fill="${body}" stroke="${edge}" stroke-width="9"/><path d="M-20 112H20L0 134Z" fill="${hole}"/>${h.p.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]-12}" r="${h.r}" fill="${hole}"/>`+(i<on?`<circle class="pop" ${d(t0+i*.07)} cx="${q[0]}" cy="${q[1]-12}" r="${h.r*1.55}" fill="${oc}"/>`:'')).join('')}`};
+const LOGO='M5.58544 6.06742V18.6633C5.58544 19.8428 6.09728 20.1321 7.76635 20.1321C11.3048 20.1321 14.3536 18.5965 14.3536 13.6561C14.3536 10.5628 13.3522 8.44862 11.9501 7.2469C10.8819 6.33447 9.72472 6.06742 7.14323 6.06742H5.58544ZM0.934308 21.0668V20.3991C2.38083 20.3769 2.78141 19.8428 2.78141 18.5965V7.69198C2.78141 6.44574 2.38083 5.91164 0.934308 5.88939V5.22176C1.62419 5.26627 2.46985 5.28853 3.53805 5.28853C5.49642 5.28853 7.45479 5.22176 9.32415 5.22176C14.9767 5.22176 17.6472 8.67117 17.6472 13.3668C17.6472 15.748 16.3565 21.0668 8.54525 21.0668C6.85393 21.0668 5.09585 21 3.31551 21C2.38083 21 1.55743 21.0223 0.934308 21.0668ZM27.4264 18.463L27.5599 20.1988C26.4249 20.9555 25.1565 21.2225 23.6209 21.2225C19.9935 21.2225 18.3467 18.8636 18.3467 16.2821C18.3467 12.5211 20.9949 10.8966 23.6209 10.8966C25.3345 10.8966 27.6267 11.987 27.6267 15.7258H21.0617C21.0839 18.9971 23.0868 20.3769 24.5333 20.3769C25.5348 20.3769 26.514 19.9095 27.4264 18.463ZM21.0617 15.0581H24.9117C24.9117 12.944 24.6669 11.5642 23.0868 11.5642C21.351 11.5642 21.0839 13.2555 21.0617 15.0581ZM27.9036 21.0668V20.3991H28.0817C28.7715 20.3991 29.1721 20.0653 29.1721 19.3532V6.51251C29.1721 5.86714 29.0163 5.60008 28.4377 5.60008C28.1929 5.60008 27.9926 5.64459 27.8146 5.6891V5.02147C29.1499 4.8657 30.3961 4.53188 31.7091 4.04229V19.3532C31.7091 20.0653 32.1097 20.3991 32.7996 20.3991H32.9776V21.0668C32.2655 21.0445 31.1305 21 30.4406 21C29.7507 21 28.6158 21.0445 27.9036 21.0668ZM33.096 21.0668V20.3991H33.274C33.9639 20.3991 34.3645 20.0653 34.3645 19.3532V6.51251C34.3645 5.86714 34.2087 5.60008 33.6301 5.60008C33.3853 5.60008 33.185 5.64459 33.007 5.6891V5.02147C34.3422 4.8657 35.5885 4.53188 36.9015 4.04229V12.7659C38.8153 11.2972 39.8613 10.8966 40.8182 10.8966C42.2647 10.8966 43.4887 11.7422 43.4887 13.8341V19.3977C43.4887 20.1988 44.0006 20.3991 44.8462 20.3991V21.0668C44.2008 21.0445 42.9324 21 42.1535 21C41.3746 21 40.1061 21.0445 39.4607 21.0668V20.3991C40.6179 20.3991 40.9517 20.2211 40.9517 18.9526V14.1234C40.9517 12.5657 40.0171 12.3654 39.3272 12.3654C38.9488 12.3654 38.0809 12.5434 36.9015 13.5226V19.3532C36.9015 20.0653 37.302 20.3991 37.9919 20.3991H38.17V21.0668C37.4578 21.0445 36.3229 21 35.633 21C34.9431 21 33.8081 21.0445 33.096 21.0668ZM44.8733 21.0668V20.3991H45.0514C45.7412 20.3991 46.1418 20.0653 46.1418 19.3532V13.6561C46.1418 13.0552 45.986 12.7882 45.4074 12.7882C45.2739 12.7882 45.0291 12.8327 44.7843 12.9217V12.2096C45.3407 12.1206 47.4993 11.4975 48.6788 10.8966V19.3532C48.6788 20.0653 49.0794 20.3991 49.7693 20.3991H49.9473V21.0668C49.2352 21.0445 48.1002 21 47.4103 21C46.7204 21 45.5855 21.0445 44.8733 21.0668ZM45.7635 7.42493C45.7635 6.55702 46.4534 5.86714 47.3213 5.86714C48.1892 5.86714 48.8791 6.55702 48.8791 7.42493C48.8791 8.29284 48.1892 8.98273 47.3213 8.98273C46.4534 8.98273 45.7635 8.29284 45.7635 7.42493Z M51.6564 21.3597L58.333 4.76935H60.2214L53.5448 21.3597H51.6564ZM59.9442 21.3597L66.6208 4.76935H68.5091L61.8326 21.3597H59.9442Z M70.0154 21.1957V20.528C71.4619 20.5058 71.8625 19.9717 71.8625 18.7255V7.82089C71.8625 6.57465 71.4619 6.04055 70.0154 6.0183V5.35067C70.772 5.39518 71.8625 5.41743 72.7972 5.41743C73.9766 5.41743 75.1561 5.35067 76.3356 5.35067C80.6974 5.35067 82.2329 7.28679 82.2329 9.84602C82.2329 12.4275 80.5416 13.9853 76.4468 13.9853C75.8015 13.9853 75.0226 13.963 74.6665 13.9185V18.7255C74.6665 19.9717 75.0671 20.5058 76.5136 20.528V21.1957C74.7333 21.1512 73.9766 21.1289 73.2645 21.1289C72.5524 21.1289 71.7957 21.1512 70.0154 21.1957ZM74.6665 6.10731V12.9839C75.0893 13.0729 75.6902 13.1396 76.1353 13.1396C78.1382 13.1396 79.3399 12.2272 79.3399 10.0686C79.3399 8.42175 78.5165 6.0183 75.6234 6.0183C75.2229 6.0183 74.9781 6.04055 74.6665 6.10731ZM91.9469 19.4598V20.1275C91.6798 20.1275 89.4989 20.9509 88.6533 21.3514C88.4307 20.9954 88.3195 20.4613 88.2972 20.1275C87.0065 21.0176 85.649 21.3514 84.8256 21.3514C83.5126 21.3514 82.3553 20.172 82.3553 19.0815C82.3553 17.1454 84.1579 16.2552 88.1637 15.7656V13.696C88.1637 12.4275 87.2513 11.9602 86.4279 11.9602C85.7825 11.9602 85.1149 12.1827 85.1149 13.0729C85.1149 13.2954 85.2261 13.696 85.4264 14.1188L82.9339 15.1203C82.6669 14.7197 82.5779 14.3636 82.5779 13.963C82.5779 12.2495 85.4709 11.0255 87.7186 11.0255C88.9871 11.0255 90.7007 11.9379 90.7007 14.0521V19.1038C90.7007 19.5934 90.8342 19.6824 91.168 19.6824C91.2793 19.6824 91.4351 19.6601 91.9469 19.4598ZM88.1637 18.7477V16.3443C86.2276 16.5445 85.0703 17.457 85.0703 18.4361C85.0703 19.4376 85.649 20.0607 86.6059 20.0607C87.1845 20.0607 87.8076 19.9049 88.2082 19.5934C88.1859 19.3931 88.1637 19.0593 88.1637 18.7477ZM98.8779 5.84026V5.17264C99.8348 5.17264 101.927 4.63853 102.995 4.1712V19.3041C102.995 19.7491 103.173 19.9494 103.574 19.9494C103.818 19.9494 103.996 19.8604 104.241 19.7269V20.3945C103.596 20.3945 101.66 21.1289 100.858 21.485C100.703 21.2179 100.525 20.7061 100.458 20.3278C99.5455 20.9731 98.4105 21.3514 97.2756 21.3514C94.7831 21.3514 92.6244 19.3041 92.6244 16.6113C92.6244 13.518 94.8276 11.0255 97.7652 11.0255C99.0114 11.0255 99.5455 11.1368 100.458 11.4928V6.44113C100.458 6.04055 100.302 5.75125 99.5677 5.75125C99.2562 5.75125 99.1004 5.7735 98.8779 5.84026ZM100.458 19.6601V12.6055C99.6345 11.9602 98.9224 11.6931 97.9877 11.6931C96.2741 11.6931 95.2504 13.2509 95.2504 15.4096C95.2504 17.5905 96.697 20.0607 98.8779 20.0607C99.6123 20.0607 100.102 19.8159 100.458 19.6601ZM114.451 18.5919L114.584 20.3278C113.449 21.0844 112.181 21.3514 110.645 21.3514C107.018 21.3514 105.371 18.9925 105.371 16.411C105.371 12.6501 108.019 11.0255 110.645 11.0255C112.359 11.0255 114.651 12.1159 114.651 15.8547H108.086C108.108 19.126 110.111 20.5058 111.558 20.5058C112.559 20.5058 113.538 20.0384 114.451 18.5919ZM108.086 15.187H111.936C111.936 13.0729 111.691 11.6931 110.111 11.6931C108.375 11.6931 108.108 13.3844 108.086 15.187ZM115.484 21.1957V20.528H115.662C116.352 20.528 116.753 20.1942 116.753 19.4821V6.64141C116.753 5.99604 116.597 5.72899 116.018 5.72899C115.774 5.72899 115.573 5.7735 115.395 5.81801V5.15038C116.731 4.9946 117.977 4.66079 119.29 4.1712V19.4821C119.29 20.1942 119.69 20.528 120.38 20.528H120.558V21.1957C119.846 21.1734 118.711 21.1289 118.021 21.1289C117.331 21.1289 116.197 21.1734 115.484 21.1957ZM137.234 6.3076V10.2911H136.655C136.166 7.0865 133.451 5.90703 130.78 5.90703C127.82 5.90703 124.95 8.24372 124.95 12.561C124.95 16.7448 127.353 20.5503 131.203 20.5503C132.872 20.5503 135.476 19.5711 137.39 16.5445L137.59 19.1705C135.253 20.8619 132.872 21.485 130.491 21.485C122.791 21.485 121.656 15.5208 121.656 13.0951C121.656 9.48995 124.215 5.06136 131.136 5.06136C132.538 5.06136 135.12 5.46194 137.234 6.3076ZM141.282 14.8087C141.282 16.5445 141.794 20.5948 144.308 20.5948C146.111 20.5948 146.489 19.1928 146.489 17.8575C146.489 15.9214 146 11.7821 143.574 11.7821C141.482 11.7821 141.282 13.3844 141.282 14.8087ZM138.656 16.411C138.656 12.6501 141.304 11.0255 143.93 11.0255C146.556 11.0255 149.204 12.6501 149.204 16.411C149.204 18.9925 147.291 21.3514 143.93 21.3514C140.303 21.3514 138.656 18.7255 138.656 16.411ZM150.03 21.1957V20.528H150.208C150.898 20.528 151.298 20.1942 151.298 19.4821V6.64141C151.298 5.99604 151.142 5.72899 150.564 5.72899C150.319 5.72899 150.119 5.7735 149.941 5.81801V5.15038C151.276 4.9946 152.522 4.66079 153.835 4.1712V19.4821C153.835 20.1942 154.236 20.528 154.926 20.528H155.104V21.1957C154.392 21.1734 153.257 21.1289 152.567 21.1289C151.877 21.1289 150.742 21.1734 150.03 21.1957ZM155.778 21.1957V20.528H155.956C156.646 20.528 157.047 20.1942 157.047 19.4821V6.64141C157.047 5.99604 156.891 5.72899 156.313 5.72899C156.068 5.72899 155.867 5.7735 155.689 5.81801V5.15038C157.025 4.9946 158.271 4.66079 159.584 4.1712V19.4821C159.584 20.1942 159.984 20.528 160.674 20.528H160.852V21.1957C160.14 21.1734 159.005 21.1289 158.315 21.1289C157.626 21.1289 156.491 21.1734 155.778 21.1957ZM170.763 18.5919L170.896 20.3278C169.761 21.0844 168.493 21.3514 166.957 21.3514C163.33 21.3514 161.683 18.9925 161.683 16.411C161.683 12.6501 164.331 11.0255 166.957 11.0255C168.671 11.0255 170.963 12.1159 170.963 15.8547H164.398C164.42 19.126 166.423 20.5058 167.87 20.5058C168.871 20.5058 169.85 20.0384 170.763 18.5919ZM164.398 15.187H168.248C168.248 13.0729 168.003 11.6931 166.423 11.6931C164.687 11.6931 164.42 13.3844 164.398 15.187ZM180.587 11.5151L180.72 14.1411H180.208C180.053 13.2954 179.14 11.6931 177.315 11.6931C175.713 11.6931 174.578 12.9394 174.578 15.2315C174.578 17.4125 176.002 20.5058 178.161 20.5058C179.229 20.5058 180.275 19.7269 180.831 18.9035V20.4168C179.897 20.8841 178.628 21.3514 177.271 21.3514C173.599 21.3514 171.952 18.9925 171.952 16.411C171.952 12.6501 174.6 11.0255 177.271 11.0255C178.272 11.0255 179.563 11.1813 180.587 11.5151ZM182.921 18.4139V12.2717H181.118V11.6041C182.253 10.9365 184.479 9.20065 185.458 7.97667V11.248H188.484L188.128 12.2717H185.458V18.6587C185.458 19.3263 185.769 19.8827 186.548 19.8827C187.038 19.8827 187.55 19.5711 188.017 19.126L188.395 19.7491L185.97 21.2847C185.792 21.3292 185.614 21.3514 185.458 21.3514C184.301 21.3514 182.921 20.6616 182.921 18.4139ZM188.618 21.1957V20.528H188.796C189.486 20.528 189.887 20.1942 189.887 19.4821V13.785C189.887 13.1842 189.731 12.9171 189.152 12.9171C189.019 12.9171 188.774 12.9616 188.529 13.0506V12.3385C189.085 12.2495 191.244 11.6264 192.424 11.0255V19.4821C192.424 20.1942 192.824 20.528 193.514 20.528H193.692V21.1957C192.98 21.1734 191.845 21.1289 191.155 21.1289C190.465 21.1289 189.33 21.1734 188.618 21.1957ZM189.508 7.55384C189.508 6.68592 190.198 5.99604 191.066 5.99604C191.934 5.99604 192.624 6.68592 192.624 7.55384C192.624 8.42175 191.934 9.11163 191.066 9.11163C190.198 9.11163 189.508 8.42175 189.508 7.55384ZM193.677 11.8489V11.1813C194.589 11.2035 195.858 11.248 196.303 11.248C196.748 11.248 198.017 11.2035 198.929 11.1813V11.8489H198.595C198.083 11.8489 197.861 12.0714 197.861 12.4498C197.861 12.6501 197.861 12.7391 198.172 13.4735L200.042 17.9466L201.488 13.7405C201.688 13.1619 201.778 12.8058 201.778 12.5388C201.778 11.9379 201.533 11.8489 200.442 11.8489V11.1813C200.999 11.2035 201.8 11.248 202.445 11.248C203.024 11.248 203.691 11.2035 204.248 11.1813V11.8489C203.402 11.8712 203.068 12.4053 202.645 13.4067L199.33 21.3514H198.929L195.235 13.0506C194.767 12.0047 194.567 11.9379 193.677 11.8489ZM213.459 18.5919L213.592 20.3278C212.457 21.0844 211.189 21.3514 209.653 21.3514C206.026 21.3514 204.379 18.9925 204.379 16.411C204.379 12.6501 207.027 11.0255 209.653 11.0255C211.367 11.0255 213.659 12.1159 213.659 15.8547H207.094C207.116 19.126 209.119 20.5058 210.565 20.5058C211.567 20.5058 212.546 20.0384 213.459 18.5919ZM207.094 15.187H210.944C210.944 13.0729 210.699 11.6931 209.119 11.6931C207.383 11.6931 207.116 13.3844 207.094 15.187Z';
+
+const mark = f => `<g transform="translate(23.2 9) scale(.88)"><path d="${LOGO}" fill="${f}"/></g>`;
+const E={
+closer:['The Closer',RED,`<path d="M-46-10V-46A46 46 0 0 1 46-46V-10" fill="none" stroke="${INK}" stroke-width="22"/><rect x="-82" y="-14" width="164" height="124" rx="16" fill="${PINK}"/>${ball(0,34,25)}<path d="M-8 60H8L14 92H-14Z" fill="${INK}"/>`],
+regular:['The Regular',SKY,`<g class="spin">${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>`<circle cx="${Math.sin(i*Math.PI/6)*88}" cy="${-Math.cos(i*Math.PI/6)*88+10}" r="17" fill="${i%2?INK:RED}"/>`).join('')}</g>${ball(0,10,46)}`],
+climber:['The Climber',PINK,`${[0,1,2,3].map(i=>`<rect x="${-98+i*49}" y="${66-i*40}" width="49" height="${44+i*40}" fill="${[GRN,RED,INK,GRN][i]}"/>`).join('')}${ball(74,-82,27)}`],
+runner:['The Front Runner',ORG,`${[-62,-20,22,64].map((y,i)=>`<rect x="-114" y="${y}" width="${[134,214,104,164][i]}" height="26" rx="13" fill="${[INK,WHT,RED,GRN][i]}"/>`).join('')}${ball(86,-7,34)}`],
+nail:['The Nail Biter',LIL,`<path d="M-100 24H100V108H-100Z" fill="${INK}"/><path d="${[-75,-50,-25,0,25,50,75].map(x=>`M${x} 34V108`).join('')}M-100 56H100M-100 82H100" stroke="${LIL}" stroke-width="3"/><rect x="-108" y="8" width="216" height="24" rx="4" fill="${WHT}"/>${ball(6,-40,48)}`],
+comp:['The Competitor',GRN,`<g transform="translate(0 64) rotate(38) translate(0 -67) scale(.52)">${racket(PINK,GRN,INK)}</g><g transform="translate(0 64) rotate(-38) translate(0 -67) scale(.52)">${racket(RED,GRN,INK)}</g>${ball(0,-112,17)}`],
+all:['The All Rounder',WHT,`<g class="spin"><path d="M0 0V-100A100 100 0 0 1 100 0Z" fill="${RED}"/><path d="M0 0H100A100 100 0 0 1 0 100Z" fill="${SKY}"/><path d="M0 0V100A100 100 0 0 1-100 0Z" fill="${GRN}"/><path d="M0 0H-100A100 100 0 0 1 0-100Z" fill="${PINK}"/></g>${ball(0,0,34)}`],
+fresh:['The Fresh Start',SKY,`<clipPath id="hz"><rect x="-140" y="-120" width="280" height="150"/></clipPath><g clip-path="url(#hz)"><circle cx="0" cy="30" r="112" fill="${PINK}"/><circle cx="0" cy="30" r="84" fill="${ORG}"/>${ball(0,30,56)}</g>${[42,62,82,102].map((y,i)=>`<rect x="${-120+i*18}" y="${y-8}" width="${240-i*36}" height="9" rx="4.500" fill="${INK}"/>`).join('')}`]};
+
+const dark = c => c === GRN || c === INK, lit = c => dark(c) ? WHT : INK;
+// little charts for the cards, 212 wide
+function vs(a, x, b, y, f, max){ const m = max || Math.max(x, y) || 1, row = (l, v, k, c) => sm(l, 0, k + 13, INK, '', 12) + `<rect x="34" y="${k}" width="128" height="17" rx="8.5" fill="${INK}" opacity=".12"/><rect x="34" y="${k}" width="${Math.max(17, 128 * v / m)}" height="17" rx="8.5" fill="${c}"/>` + T(f(v), 212, k + 14, 14, INK, 'text-anchor="end"'); return row(a, x, 2, RED) + row(b, y, 27, INK); }
+function split(a, b, la, lb){ const x = Math.max(12, Math.min(200, 212 * a / (a + b))); return `<rect y="2" width="${x - 1.5}" height="20" rx="5" fill="${RED}"/><rect x="${x + 1.5}" y="2" width="${212 - x - 1.5}" height="20" rx="5" fill="${INK}"/>` + sm(`${a} ${la}`, 0, 40, INK, '', 12) + sm(`${b} ${lb}`, 212, 40, INK, 'text-anchor="end"', 12); }
+function dots(k, of){ return Array.from({ length: of }, (_, i) => `<circle cx="${12 + i * 188 / (of - 1)}" cy="22" r="10" fill="${i < k ? RED : INK}" opacity="${i < k ? 1 : .15}"/>`).join(''); }
+function places(b){ const s = 212 / b.of, r = Math.min(10, s * .42); return Array.from({ length: b.of }, (_, i) => i + 1 === b.rank ? ball(s * (i + .5), 14, r + 2, '', RED) : `<circle cx="${s * (i + .5)}" cy="14" r="${r}" fill="${INK}" opacity=".18"/>`).join('') + sm('1st', 0, 42, INK, '', 12) + sm(ord(b.of), 212, 42, INK, 'text-anchor="end"', 12); }
+function spark(w){ const p = w.curve.p; if (p.length < 2) return `<path d="M6 22H206" stroke="${INK}" stroke-width="4" stroke-dasharray="1 10" stroke-linecap="round"/><circle cx="6" cy="22" r="8" fill="${RED}"/>`; const a = p[0], z = p.at(-1), lo = Math.min(...p.map(q => q.r)), h = Math.max(.1, Math.max(...p.map(q => q.r)) - lo), X = q => 6 + 200 * (q.t - a.t) / (z.t - a.t || 1), Y = q => 38 - 32 * (q.r - lo) / h; return `<path d="M${p.map(q => X(q).toFixed(1) + ' ' + Y(q).toFixed(1)).join('L')}" fill="none" stroke="${RED}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(z)}" cy="${Y(z)}" r="6" fill="${INK}"/>`; }
+const podRow = (p, y) => `<circle cx="9" cy="${y + 11}" r="9" fill="${p.first ? RED : INK}"/>` + T(p.first ? 1 : 2, 9, y + 15.500, 12, WHT, 'text-anchor="middle"') + sm(p.event, 25, y + 16, INK, '', 14) + sm(p.date, 212, y + 16, INK, 'text-anchor="end"', 13);
+const nm = k => E[k][0].replace('The ', '');
+function card(c){
+  const [name, col, em] = E[c.k], f = lit(col), tile = col === WHT ? '#efe9ff' : WHT;
+  return `<rect x="-140" y="-222" width="280" height="444" rx="20" fill="${col}"/><rect x="-131" y="-213" width="262" height="426" rx="13" fill="none" stroke="${f}" stroke-width="2.5"/>` + sm(esc(W.name), -114, -186, f, '', 14) + sm(c.s >= 1 ? 'Earned' : 'Next up', 114, -186, f, 'text-anchor="end"', 14)
+    + `<g transform="translate(0 -108) scale(.56)">${em}</g>` + big('The', -114, -12, 32, f, '', 228) + big(nm(c.k), -114, 20, 32, f, '', 228)
+    + c.tiles.map((q, i) => `<rect x="${-114 + i * 117}" y="34" width="111" height="50" rx="9" fill="${tile}"/>` + T(q[0], -106 + i * 117, 60, 22, INK, 'data-max="96"') + sm(q[1], -106 + i * 117, 76, INK, 'data-max="97"', 12)).join('')
+    + `<rect x="-114" y="91" width="228" height="106" rx="9" fill="${tile}"/><g transform="translate(-106 100)">${c.viz}</g>` + sm(c.why[0], -106, 168, INK, '', 14) + sm(c.why[1], -106, 185, INK, '', 14);
+}
+const net = (y, c) => `<path d="${Array.from({ length: 23 }, (_, i) => `M${-40 + i * 20} ${y}V${y + 118}`).join('')}${[24, 48, 72, 96].map(k => `M-60 ${y + k}H420`).join('')}" stroke="${c}" stroke-width="2.5"/><rect x="-60" y="${y - 12}" width="480" height="18" fill="${WHT}"/>`;
+
+// ── screens ──
+let W = null, SC = [], at = -1, open = null, guess = null;
+const months = () => { const o = {}, c0 = W.curve.p[0]; W.curve.p.forEach(q => o[q.m] = q.r); return Object.entries(o).map(([m, r]) => ({ m: +m, r })).sort((a, b) => a.m - b.m).flatMap((q, i) => !i && Math.abs(q.r - c0.r) > .005 ? [{ m: q.m, r: c0.r }, q] : [q]); };
+const cover = (l1, l2, l3, foot) => [PINK, mark(INK) + `<g transform="translate(291 410) rotate(20) scale(1.34)"><g class="swing">${racket(RED, PINK, INK)}</g></g>` + big(l1, 24, 112, 62, INK, 'class="rise"') + big(l2, 24, 164, 50, INK, `class="rise" ${d(.08)}`) + big(l3, 24, 212, 50, INK, `class="rise" ${d(.16)}`) + `<g transform="translate(76 470)">${ball(0, 0, 34, 'class="bnc"')}</g><ellipse cx="76" cy="509" rx="30" ry="5" fill="${INK}" opacity=".25"/>` + foot];
+const sCover = () => cover(esc(W.name) + ',', 'your 2026', 'on court.', sm('The ball is in', 24, 569) + sm('your court.', 24, 590) + sm('Tap to start.', 24, 611));
+function options(t){ const o = [[t, t + 2 + Math.round(t * .4), t * 2 + 4], [Math.max(1, Math.round(t * .55)), t, Math.round(t * 1.5) + 2], [Math.round(t * .3), Math.round(t * .65), t]][t < 5 ? t % 2 && t > 2 ? 1 : 0 : t % 3]; return o; }
+const sGuess = () => guess === null ? [GRN, mark(WHT) + big('Guess.', 24, 140, 66, PINK, 'class="rise"') + sm('How many times did you', 24, 178, WHT, '', 21) + sm('step on court this year?', 24, 204, WHT, '', 21) + options(W.total).map((v, i) => { const y = [320, 410, 500][i], x = 98 + i * 82, c = [PINK, BALL, SKY][i]; return `<g class="gl pop" data-g="${v}" ${d(.25 + i * .1)}>${ball(x, y, 52, '', c, GRN)}<circle cx="${x}" cy="${y}" r="31" fill="${c}"/>${T(v, x, y + 13, 36, INK, 'text-anchor="middle"')}</g>`; }).join('') + sm('Pick a ball.', 24, 611, WHT)]
+  : [GRN, mark(WHT) + `<g transform="translate(180 286) scale(1.25)">${racket(PINK, GRN, INK, W.total)}</g><rect x="-60" y="462" width="480" height="500" fill="${GRN}"/>` + T(`<tspan data-n="${W.total}">${W.total}</tspan> ${W.total === 1 ? 'time.' : 'times.'}`, 24, 532, 54, WHT) + sm(guess === W.total ? 'Correct. Nobody likes a show-off.' : guess ? `You said ${guess}. Cute.` : 'One ball for every match.', 24, 565, BALL, '', 18)
+    + sm([W.am && pl(W.am, 'americano'), W.tm && pl(W.tm, 'tournament match')].filter(Boolean).join(', ') + '.', 24, 590, WHT) + sm(W.fewer >= W.players * .3 ? `You are above ${below(W)} of DPC players.` : 'Everyone starts somewhere.', 24, 611, WHT)];
+function sNet(){
+  const L = W.tm - W.won, k = W.won, foot = k ? [`${k} of ${W.tm} tournament matches won.`, L ? (L === 1 ? 'The other one never happened.' : 'The others never happened.') : 'Perfect record. Frame it.'] : [`${pl(W.tm, 'tournament match')} played.`, 'The first win is still out there.'];
+  const r = k > 10 ? 17 : 23, per = Math.min(k, k > 10 ? 7 : 6);
+  return [SKY, mark(INK) + (k ? big(`${k} over the net.`, 24, 104, 60, INK, 'class="rise"') + big(L ? `${L} in it.` : 'None in it.', 24, 142, 34, RED, `class="rise" ${d(.12)}`) : big('The net', 24, 116, 60, INK, 'class="rise"') + big('was busy.', 24, 160, 44, RED, `class="rise" ${d(.12)}`))
+    + `<rect x="-60" y="452" width="480" height="500" fill="${RED}"/><path d="M-60 540H420" stroke="${WHT}" stroke-width="5"/>`
+    + Array.from({ length: k }, (_, i) => { const row = Math.floor(i / per), x = 180 + (i % per - (Math.min(per, k - row * per) - 1) / 2) * 51, y = (k > per ? 200 : 235) + row * 46 + (i % 2 ? 24 : -8) * (k > 12 ? .5 : 1); return `<g class="arc" style="offset-path:path('M${x - 190} 560Q${x - 90} ${y - 140} ${x} ${y}');animation-delay:${.35 + i * .12}s">${ball(0, 0, r)}</g>`; }).join('') + net(352, INK)
+    + Array.from({ length: L }, (_, i) => { const row = Math.floor(i / 6), c = Math.min(6, L - row * 6), x = 180 + (i % 6 - (c - 1) / 2) * Math.min(110, 300 / c); return `<g class="arc" style="offset-path:path('M${x - 70} 640Q${x - 30} 330 ${x} ${L > 6 ? 386 + row * 38 : 416}');animation-delay:${1.2 + i * .12}s">${ball(0, 0, L > 6 ? 17 : 21)}</g>`; }).join('') + sm(foot[0], 24, 590, WHT) + sm(foot[1], 24, 611, WHT)];
+}
+function sBest(){ const b = W.best, s = 312 / b.of; return [SKY, mark(INK) + big(`${ord(b.rank)} of ${b.of}.`, 24, 116, 64, INK, 'class="rise"') + sm('Your best americano finish.', 24, 146, INK, '', 18)
+  + Array.from({ length: b.of }, (_, i) => { const h = 70 + (b.of - i) * 270 / b.of, x = 24 + i * s; return `<g class="rise" ${d(.1 + i * .06)}><rect x="${x}" y="${548 - h}" width="${s - 4}" height="${h + 500}" fill="${i + 1 === b.rank ? RED : INK}"/></g>` + (i + 1 === b.rank ? ball(x + s / 2 - 2, 548 - h - 19, 18, `class="drop" ${d(.8)}`) : ''); }).join('') + `<rect x="-60" y="548" width="480" height="500" fill="${GRN}"/>` + sm(`${short(b.date)}. ${pl(W.am, 'americano')} this year.`, 24, 590, WHT) + sm(b.rank <= 3 ? 'Tell everyone. Twice.' : 'The whiteboard remembers.', 24, 611, WHT)]; }
+function sRating(){
+  const m = months(), v = m.map(q => q.r), lo = Math.min(...v), h = Math.max(.12, Math.max(...v) - lo), P = m.map((q, i) => [m.length < 2 ? 180 : 14 + i * 312 / (m.length - 1), 448 - (m.length < 2 ? .5 : (q.r - lo) / h) * 180]);
+  const c = o => `M${P[0][0]} ${P[0][1] + o}` + P.slice(1).map((q, i) => { const x = (P[i][0] + q[0]) / 2; return `C${x} ${P[i][1] + o} ${x} ${q[1] + o} ${q[0]} ${q[1] + o}`; }).join('');
+  const J = W.curve.jumps, g = W.gain, last = m.length > 1 && m.at(-1).r < m.at(-2).r - .02;
+  const foot = m.length < 2 ? ['Your first DPC rating.', 'Remember this number.'] : g < -.02 ? ['The rating dipped.', 'The year didn’t.'] : J.length ? [`Best ${J.length > 1 ? 'months' : 'month'}: ${J.map(x => x[0].toUpperCase() + x.slice(1)).join(' and ')}.`, last ? `We don’t talk about ${MONTHS[m.at(-1).m]}.` : v.at(-1) < Math.max(...v) - .02 ? `Your peak was ${fix(Math.max(...v))}.` : 'More of that, please.'] : g > .02 ? ['Slow and steady.', 'It still counts.'] : ['Flat all year.', 'Nothing rattles you.'];
+  return [ORG, mark(INK) + sm('Rating', 24, 88, INK, '', 20) + T(W.rating.toFixed(2), 20, 160, 88, INK, 'class="rise"') + sm(m.length < 2 ? `Rated at ${W.venue}.` : `Started at ${fix(v[0])} in ${MONTHS[m[0].m]}.`, 24, 188, INK, '', 17)
+    + [[0, RED], [34, PINK], [68, GRN], [102, INK]].map(([o, f], i) => `<g class="rise" ${d(.1 + i * .09)}><path d="${c(o)}H620V1100H-110V${P[0][1] + o}Z" fill="${f}"/></g>`).join('')
+    + (P.length > 1 ? `<g class="arc" style="offset-path:path('${c(-21)}');animation-duration:2.2s;animation-delay:.6s">${ball(0, 0, 21)}</g>` : ball(180, P[0][1] - 21, 21, 'class="drop"'))
+    + J.map(x => { const i = m.findLastIndex(q => MONTHS[q.m].toLowerCase() === x); return i < 0 || i === P.length - 1 ? '' : sm(MONTHS[m[i].m].slice(0, 3), Math.max(38, P[i][0]), P[i][1] + 25, INK, `text-anchor="middle"`, 15); }).join('') + sm(foot[0], 24, 590, WHT) + sm(foot[1], 24, 611, WHT)];
+}
+function sGames(){
+  const top = Math.max(W.gf, W.ga), k = Math.max(5, Math.ceil(top / 13)), s = 145 / k, r = s * .465, H = s * .9, dl = Math.min(.022, 1.2 / top);
+  const pile = (v, x, f, l) => Array.from({ length: v }, (_, i) => { const y = Math.floor(i / k); return ball(x + r + (i % k) * s, 560 - r - y * H, r, `class="drop" ${d(.1 + i * dl)}`, f, l); }).join(''), y = v => 560 - Math.ceil(v / k) * H - 16, g = W.gf - W.ga;
+  return [LIL, mark(INK) + pile(W.gf, 24, RED, WHT) + pile(W.ga, 191, INK, LIL) + T(W.gf, 20, y(W.gf), 64, RED, `class="pop" ${d(1.1)}`) + T(W.ga, 187, y(W.ga), 64, INK, `class="pop" ${d(1.1)}`) + `<rect x="-60" y="562" width="480" height="5" fill="${INK}"/>` + sm(W.gf === 1 ? 'game won' : 'games won', 24, 590) + sm(W.ga === 1 ? 'game lost' : 'games lost', 191, 590) + sm(Math.abs(g) <= Math.max(2, (W.gf + W.ga) * .08) ? 'Nobody left early.' : g > 0 ? 'The maths is on your side.' : 'You made them work for it.', 24, 620, INK, '', 17) + sm('Every ball is one game.', 24, 88, INK, '', 20) + sm('Win a match 6–4: 6 red, 4 black.', 24, 110)];
+}
+// finals: the trophy, then every final with the partner
+function sPodium(){
+  const p = W.pod, w = W.wins, c = w ? RED : LIL;
+  return [BALL, mark(INK) + big(w ? 'Champion.' : 'So close.', 24, 116, 60, INK, 'class="rise"') + sm(w ? `You won ${w === 1 ? 'a DPC tournament' : w + ' DPC tournaments'}.` : 'You reached a DPC final.', 24, 146, INK, '', 18)
+    + `<g transform="translate(180 300)"><g class="pop" ${d(.2)}><path d="M-62-78H-104C-108-24-84 6-44 10M62-78H104C108-24 84 6 44 10" fill="none" stroke="${INK}" stroke-width="15"/><path d="M-70-96H70C72-14 48 34 0 38C-48 34-72-14-70-96Z" fill="${c}"/><rect x="-10" y="34" width="20" height="42" fill="${INK}"/><rect x="-52" y="74" width="104" height="30" rx="6" fill="${INK}"/>${T(w ? 1 : 2, 0, -4, 70, WHT, 'text-anchor="middle"')}</g>${ball(0, -118, 22, `class="drop" ${d(.7)}`, PINK, INK)}</g>`
+    + p.slice(0, 3).map((q, i) => `<g class="rise" ${d(.5 + i * .12)}><rect x="24" y="${428 + i * 62}" width="312" height="54" rx="12" fill="${WHT}"/><circle cx="52" cy="${455 + i * 62}" r="16" fill="${q.first ? RED : INK}"/>${T(q.first ? 1 : 2, 52, 462 + i * 62, 20, WHT, 'text-anchor="middle"')}${T(q.event, 80, 453 + i * 62, 17, INK, 'data-max="176"')}${sm(`with ${esc(q.mate)}`, 80, 471 + i * 62, INK, '', 14)}${sm(q.date, 322, 460 + i * 62, INK, 'text-anchor="end"', 14)}</g>`).join('')];
+}
+const sCard = (c, i) => [INK, mark(WHT) + big(`Card ${i + 1} of ${W.cards.length}`, 24, 92, 30, WHT) + `<g transform="translate(180 338)"><g class="flip">${card(c)}</g></g>` + sm(c.s >= 1 ? 'You earned this one.' : `To earn it: ${RULES[c.k].how}`, 180, 596, WHT, 'text-anchor="middle" data-max="312"')];
+function sSet(){
+  const mine = k => W.cards.find(c => c.k === k), over = open && RULES[open].f(W)?.s >= 1;
+  if (open) return mine(open) ? [INK, mark(WHT) + `<g transform="translate(180 330)"><g class="flip">${card(mine(open))}</g></g>` + sm('Tap to go back.', 180, 596, WHT, 'text-anchor="middle"')]
+    : [INK, mark(WHT) + `<g transform="translate(180 330)"><g class="flip"><rect x="-140" y="-222" width="280" height="444" rx="20" fill="#2c2521"/><g opacity=".45" transform="translate(0 -72) scale(.8)">${E[open][2]}</g>${big('The', -114, 82, 38, WHT, '', 228) + big(nm(open), -114, 120, 38, WHT, '', 228) + sm(over ? 'You earned this too.' : 'Not yours yet.', -114, 158, WHT) + sm(over ? 'But six cards is the limit.' : RULES[open].how, -114, 182, BALL, 'data-max="228"')}</g></g>` + sm('Tap to go back.', 180, 596, WHT, 'text-anchor="middle"')];
+  return [INK, mark(WHT) + big(`${W.cards.length} of 8 cards`, 24, 92, 34, WHT) + sm('Tap any card to see why.', 24, 116, WHT) + Object.keys(E).map((k, i) => { const [name, c, em] = E[k], me = mine(k); return `<g transform="translate(${24 + (i % 2) * 160} ${130 + (i >> 1) * 122})"><g class="gl pop" data-card="${k}" ${d(.1 + i * .05)}><rect width="152" height="114" rx="12" fill="${me ? c : '#2c2521'}"/><g ${me ? '' : 'opacity=".3"'} transform="translate(76 45) scale(.33)">${em}</g>${T(name, 76, 102, 14, me ? lit(c) : '#a89f98', 'text-anchor="middle" data-max="138"')}</g></g>`; }).join('')];
+}
+const sLeague = () => [GRN, `<g transform="translate(180 236)"><g class="spin">${Array.from({ length: 16 }, (_, i) => `<path d="M0 0L${Math.sin(i * Math.PI / 8 - .1) * 620} ${-Math.cos(i * Math.PI / 8 - .1) * 620}L${Math.sin(i * Math.PI / 8 + .1) * 620} ${-Math.cos(i * Math.PI / 8 + .1) * 620}Z" fill="#135c46"/>`).join('')}</g><g class="pop" ${d(.2)}><clipPath id="cr"><circle r="120"/></clipPath><circle r="122" fill="#fff"/><image clip-path="url(#cr)" href="../league/crests/${W.dpl.crest}.png" x="-120" y="-120" width="240" height="240"/></g></g>` + mark(WHT) + big(esc(W.dpl.team), 24, 434, 56, PINK, `class="rise" ${d(.2)}`) + big('for life.', 24, 476, 40, PINK, `class="rise" ${d(.28)}`) + sm('Delhi Padel League, season one.', 24, 516, WHT, '', 18) + sm(`${W.dpl.w ? `Won ${W.dpl.w} of ${pl(W.dpl.mp, 'match')}` : pl(W.dpl.mp, 'match')}. ${esc(W.dpl.finish)}.`, 24, 540, WHT, 'data-max="312"', 18) + sm('See you in season two.', 24, 611, WHT)];
+function sName(){
+  const [def, path] = SHOTS[W.shot.shot], q = path.replace(/(-?\d+)/g, '$1');
+  return [RED, mark(WHT) + sm('If you were a padel shot,', 24, 84, WHT, '', 19) + sm('you would be the', 24, 107, WHT, '', 19) + big(W.shot.first, 24, 162, 54, PINK, `class="rise" ${d(.5)}`) + big(W.shot.shot + '.', 24, 212, 54, WHT, `class="rise" ${d(.65)}`)
+    + `<g transform="translate(0 430)"><rect x="-60" y="0" width="480" height="700" fill="${GRN}"/><path d="M24 0V-132M336 0V-132" stroke="${SKY}" stroke-width="7"/><path d="M180 0V-46" stroke="${WHT}" stroke-width="6"/><path d="${q}" fill="none" stroke="${WHT}" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/><g class="arc" style="offset-path:path('${q}');animation-duration:1.6s;animation-delay:.9s">${ball(0, 0, 13)}</g></g>`
+    + sm(def, 24, 466, BALL, 'data-max="312"', 18) + sm('Why ' + W.shot.first + '?', 24, 502, WHT, '', 14) + sm(W.shot.why[0], 24, 522, WHT, 'data-max="312"', 17) + sm('Why ' + W.shot.shot + '?', 24, 556, WHT, '', 14) + sm(W.shot.why[1], 24, 576, WHT, 'data-max="312"', 17)];
+}
+const stats = () => [[W.total, W.total === 1 ? 'match' : 'matches'], W.won ? [pct(W.won / W.tm), 'win rate'] : W.best ? [ord(W.best.rank), 'best finish'] : [W.tm, 'tournament matches'], W.wins ? [W.wins, W.wins === 1 ? 'title' : 'titles'] : [W.rating.toFixed(2), 'rating'], W.rank ? ['#' + W.rank, W.venue] : [W.venue, 'home court']];
+function poster(){
+  // cards: 3 in a row, 4 as 2x2, 5 and 6 as rows of 3
+  const c = W.cards, per = c.length === 4 ? 2 : 3, rows = Math.ceil(c.length / per), h = rows > 1 ? 122 : 176, H = 208 + rows * (h + 8), y0 = 66 + (470 - H) / 2;
+  const cell = (q, i) => { const row = Math.floor(i / per), k = Math.min(per, c.length - row * per), w = (280 - (k - 1) * 8) / k, x = 40 + (i % per) * (w + 8), col = E[q.k][1], e = Math.min((w - 16) / 240, .4);
+    return `<g transform="translate(${x} ${y0 + 120 + row * (h + 8)})"><rect width="${w}" height="${h}" rx="12" fill="${col}" stroke="${WHT}" stroke-width="2.5"/><g transform="translate(${w / 2} ${(h - 24) / 2}) scale(${e})">${E[q.k][2]}</g>${T(nm(q.k), w / 2, h - 13, 15, lit(col), `text-anchor="middle" data-max="${w - 12}"`)}</g>`; };
+  return `<rect x="24" y="${y0}" width="312" height="${H}" rx="22" fill="${RED}"/>` + big(W.shot.first, 40, y0 + 56, 50, PINK, '', 280) + big(W.shot.shot, 40, y0 + 103, 50, WHT, '', 280) + c.map(cell).join('')
+    + stats().slice(0, 3).map((q, i) => T(q[0], 40 + i * 96, y0 + H - 40, 27, WHT, 'data-max="88"') + sm(q[1], 40 + i * 96, y0 + H - 20, WHT, 'data-max="88"', 14)).join('');
+}
+const sShare = () => [PINK, mark(INK) + `<g class="rise">${poster()}</g><g class="gl" data-share="1" role="button" tabindex="0"><rect x="24" y="552" width="200" height="52" rx="26" fill="${INK}"/>${sm('Share my year', 124, 584, WHT, 'text-anchor="middle"', 18)}</g><g class="gl" data-again="1" role="button" tabindex="0"><rect x="234" y="552" width="102" height="52" rx="26" fill="none" stroke="${INK}" stroke-width="2.5"/>${sm('Again', 285, 584, INK, 'text-anchor="middle"', 18)}</g>`];
+
+// ── story ──
+const bars = (i, c) => SC.length < 2 ? '' : SC.map((_, k) => `<rect x="${24 + k * 312 / SC.length}" y="40" width="${312 / SC.length - 3}" height="3" rx="1.5" fill="${lit(c)}" opacity="${k <= i ? 1 : .35}"/>`).join('');
+function fit(r){ r.querySelectorAll('[data-max]').forEach(t => { const w = t.getComputedTextLength(), m = +t.dataset.max; if (w > m) t.setAttribute('font-size', t.getAttribute('font-size') * m / w); }); }
+function show(i, x = '50%', y = '50%'){
+  if (i < 0 || i >= SC.length) return;
+  const [c, h] = SC[i](), s = document.createElement('section'), was = [...st.children];
+  s.style.cssText = `background:${c};--x:${x};--y:${y}`; s.className = was.length ? 'in' : ''; s.innerHTML = `<svg class="m" viewBox="0 0 360 640">${h}${bars(i, c)}</svg>`;
+  st.append(s); fit(s); at = i; setTimeout(() => was.forEach(o => o.remove()), 660);
+  s.querySelectorAll('[data-n]').forEach(q => { const to = +q.dataset.n, t0 = performance.now(), ms = Math.min(2200, to * 70 + 100); (function f(t){ const k = Math.min(1, Math.max(0, (t - t0 - 400) / ms)); q.textContent = Math.round(to * k); if (k < 1) requestAnimationFrame(f); })(t0); setTimeout(() => q.textContent = to, ms + 500); });
+}
+function go(dir, x, y){
+  if (open) { open = null; return show(at, x, y); }
+  if (SC[at] === sGuess && guess === null && dir > 0) { guess = 0; return show(at, x, y); }
+  if (dir < 0 && SC[at] === sGuess && guess !== null) { guess = null; return show(at, x, y); }
+  show(at + dir, x, y);
+}
+let x0 = null, swiped = false;
+st.addEventListener('pointerdown', e => { x0 = e.clientX; swiped = false; });
+st.addEventListener('pointerup', e => { if (x0 === null) return; const k = e.clientX - x0; x0 = null; if (Math.abs(k) > 40 && SC.length > 1) { swiped = true; go(k < 0 ? 1 : -1); } });
+st.addEventListener('pointercancel', () => x0 = null);
+st.addEventListener('click', e => {
+  if (swiped) return swiped = false;
+  const r = st.getBoundingClientRect(), px = e.clientX - r.left, x = px + 'px', y = e.clientY - r.top + 'px', q = s => e.target.closest(s);
+  if (q('[data-act]')) return act();
+  if (q('[data-share]')) return share();
+  if (q('[data-again]')) { guess = null; return show(0, x, y); }
+  if (q('[data-g]')) { guess = +q('[data-g]').dataset.g; return show(at, x, y); }
+  if (q('[data-card]')) { open = q('[data-card]').dataset.card; return show(at, x, y); }
+  if (SC.length > 1) go(px < r.width * .3 ? -1 : 1, x, y);
+});
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'Enter' && document.activeElement?.closest('.gl')) document.activeElement.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+function start(w){
+  W = w; guess = open = null;
+  SC = w.short ? [sCover, sLeague] : [sCover, sGuess, ...(w.tm ? [sNet] : w.best ? [sBest] : []), ...(w.pod.length ? [sPodium] : []), sRating, ...(w.gf + w.ga ? [sGames] : []), ...w.cards.map((c, i) => () => sCard(c, i)), sSet, ...(w.dpl ? [sLeague] : []), sName, sShare];
+  show(0); if (!w.short) picture().then(f => IMG = f).catch(e => window.DPC?.report('Wrapped: picture', e));
+}
+
+// Text is measured to fit, so measure again if the font lands late.
+document.fonts.addEventListener('loadingdone', () => fit(st));
+
+// ── share: the poster as a 1080×1920 picture, with the font inside it ──
+let IMG = null;
+const b64 = async u => { const r = await fetch(u); if (!r.ok) throw new Error('font ' + r.status); const b = await r.blob(); return new Promise(k => { const f = new FileReader(); f.onload = () => k(f.result); f.readAsDataURL(b); }); };
+async function picture(){
+  const face = `@font-face{font-family:Archivo;src:url(${await b64('archivo.woff2')});font-weight:600 900;font-stretch:100% 125%}`;
+  const s = document.createElement('div'); s.style.cssText = 'position:absolute;left:-9999px;top:0;width:360px;height:640px'; s.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" width="1080" height="1920"><style>${face} text{font-family:Archivo;font-weight:900;font-stretch:125%;letter-spacing:-.035em}text.s{font-weight:650;font-stretch:100%;letter-spacing:-.005em}</style><rect width="360" height="640" fill="${PINK}"/><g transform="translate(0 26)">${mark(INK)}${poster()}</g></svg>`;
+  document.body.append(s); fit(s); const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(s.firstChild)); s.remove();
+  const im = new Image(); im.src = src; await im.decode();
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d');
+  g.drawImage(im, 0, 0, 1080, 1920); await new Promise(r => setTimeout(r, 250)); g.drawImage(im, 0, 0, 1080, 1920); // Safari paints the font only from the second draw
+  return new Promise(r => c.toBlob(b => r(new File([b], 'DPC Wrapped 2026.png', { type: 'image/png' })), 'image/png'));
+}
+async function share(){
+  if (!IMG) return window.DPC?.toast('Your picture is still loading. Try again in a second.');
+  if (navigator.canShare?.({ files: [IMG] }) && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ files: [IMG] }); } catch (e) { if (e.name !== 'AbortError') save(); } } else save();
+}
+function save(){ const a = document.createElement('a'); a.href = URL.createObjectURL(IMG); a.download = IMG.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+// ── load: only this player's row, by the key login gave this phone ──
+const ONLY = ['amaya']; // early look: leaderboard names that may open it; set to null to open it for everyone
+let act = () => {};
+function note(a, b, c, line, label, f){ SC = [() => cover(a, b, c, sm(line[0], 24, 540) + sm(line[1] || '', 24, 561) + (label ? `<g class="gl" data-act="1" role="button" tabindex="0"><rect x="24" y="576" width="132" height="46" rx="23" fill="${INK}"/>${sm(label, 90, 605, WHT, 'text-anchor="middle"', 17)}</g>` : ''))]; act = f || (() => {}); st.replaceChildren(); show(0); }
+const login = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} location.href = '../login/'; };
+const json = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error(`${r.status} ${u.split('?')[0]}`); return r.json(); };
+const boards = async () => {
+  try { const k = JSON.parse(sessionStorage.getItem('dpcBoards')); if (Date.now() - k.at < 6e5) return k.rows; } catch (e) {}
+  const rows = await json(`${SB.url}/rest/v1/leaderboard_cache?source=in.(breakPoint,firstServe)&select=source,payload`, { headers: H });
+  try { sessionStorage.setItem('dpcBoards', JSON.stringify({ at: Date.now(), rows })); } catch (e) {}
+  return rows;
+};
+const waiting = () => { SC = [() => [GRN, mark(WHT) + `<g class="fill" transform="translate(180 270) scale(1.2)">${racket(PINK, GRN, INK, 30, BALL, 0)}</g><rect x="-60" y="470" width="480" height="500" fill="${GRN}"/>` + big('Warming up.', 24, 540, 46, WHT) + sm('Counting your games.', 24, 572, BALL, '', 18)]]; st.replaceChildren(); show(0); };
+async function load(){
+  const key = localStorage.getItem('dpcDashKey');
+  if (!key) boards().catch(() => {}); // ready by the time they have logged in
+  if (!key) return note('Padel', 'Wrapped', '2026.', ['Log in to see', 'your year.'], 'Log in', login);
+  waiting();
+  try {
+    const [me, rows, dpl] = await Promise.all([
+      json(`${SB.url}/rest/v1/rpc/dashboard_for`, { method: 'POST', headers: H, body: JSON.stringify({ k: key }) }),
+      boards(),
+      Promise.all([json('../league/teams/teams.json?v=2'), json('../league/results/results.json?v=1'), json('names.json?v=2'), json('titles.json?v=1')]).then(([teams, r, names, titles]) => ({ teams, ties: r.ties, names, titles })).catch(() => null),
+    ]);
+    if (!me?.player && !session().name) return note('One', 'more', 'time.', ['Please log in', 'once more.'], 'Log in', () => { ['dpcDashKey', 'dpcPlayerSession'].forEach(k => localStorage.removeItem(k)); login(); });
+    const w = wrap(me?.player || {}, me?.matches || [], Object.fromEntries(rows.map(r => [r.source, r.payload])), dpl);
+    if (!w) return note('Your year', 'starts', 'now.', ['No DPC matches', 'in 2026 yet.'], 'See games', () => location.href = '../calender/');
+    if (ONLY && !ONLY.includes(w.key) && location.hostname !== 'localhost') return note('Coming', 'very', 'soon.', ['Your 2026 on court', 'is warming up.'], 'See games', () => location.href = '../calender/');
+    start(w);
+  } catch (e) { window.DPC?.report('Wrapped: load', e); note('Out.', 'Second', 'serve?', ['We couldn’t load', 'your year.'], 'Try again', load); }
+}
+load();
+
+</script>
+</body>
+</html>
