@@ -329,7 +329,7 @@ function login(forgot){
   f.querySelector('[data-swap]').onclick = e => { e.preventDefault(); e.stopPropagation(); login(!forgot); };
   if (forgot) f.lastElementChild.onclick = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} };
   f.onsubmit = async e => {
-    e.preventDefault(); const phone = f.phone.value.trim(), secret = forgot ? '' : f.password.value; p.textContent = '';
+    e.preventDefault(); const phone = f.phone.value = f.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''), secret = forgot ? '' : f.password.value; p.textContent = '';
     if (!phone || !forgot && !secret) return p.textContent = `Enter your phone number${forgot ? '' : ' and password'}.`;
     b.disabled = true; b.textContent = 'Checking…';
     try {
@@ -338,7 +338,7 @@ function login(forgot){
       if (forgot) peek = a;
       else Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));
       load();
-    } catch (err) { window.DPC?.report('Wrapped: login', err); p.textContent = 'Couldn’t reach the server. Try again.'; }
+    } catch (err) { window.DPC?.report('Wrapped: login', err); p.textContent = 'Double fault, and it’s ours. Take another serve in a minute.'; }
     finally { b.disabled = false; b.textContent = 'Show my year'; }
   };
 }

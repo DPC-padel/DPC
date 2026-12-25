@@ -56,24 +56,13 @@ function login(phone, password) {
   if (!phone || !password)
     return { success: false, message: 'Phone and password required' };
 
-  const sheet = getSheet();
-  const data  = sheet.getDataRange().getValues();
-
-  for (let i = 1; i < data.length; i++) {
-    const row = data[i];
-    if (normalise(row[C.PHONE - 1]) !== normalise(phone)) continue;
-
-    const storedHash = String(row[C.PASSWORD - 1]).trim();
-    if (!storedHash || storedHash.length !== 64)
-      return { success: false, message: 'Account not registered yet. Please register first.' };
-
-    if (storedHash !== hashPassword(password))
-      return { success: false, message: 'Incorrect password.' };
-
-    return { success: true, player: buildPlayerObj(row), key: dashKey(row[C.PHONE - 1]) };
-  }
-
-  return { success: false, message: 'Phone number not found. Please register first.' };
+  // One number can sit in two rows typed differently (+91 / plain), so any of them may match.
+  const rows = rowsFor(phone), hash = hashPassword(password);
+  if (!rows.length) return { success: false, message: 'Phone number not found. Please register first.' };
+  const row = rows.find(function (r) { return String(r[C.PASSWORD - 1]).trim() === hash; });
+  if (row) return { success: true, player: buildPlayerObj(row), key: dashKey(row[C.PHONE - 1]) };
+  return { success: false, message: rows.some(function (r) { return String(r[C.PASSWORD - 1]).trim().length === 64; })
+    ? 'Incorrect password.' : 'Account not registered yet. Please register first.' };
 }
 
 // REGISTER
@@ -81,7 +70,8 @@ function login(phone, password) {
 
   function register(body) {
 
-  const { phone, name, password } = body;
+  const { name, password } = body;
+  const phone = String(body.phone || '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');   // saved as 98xxxxxxxx
 
   if (!phone || !name || !password) {
     return {
@@ -89,6 +79,8 @@ function login(phone, password) {
       message: 'Phone, name, and password are required.'
     };
   }
+
+  if (phone.length < 8) return { success: false, message: 'Check the phone number.' };
 
   if (password.length < 8) {
     return {
@@ -98,21 +90,9 @@ function login(phone, password) {
   }
 
   const sheet = getSheet();
-  const data = sheet.getDataRange().getValues();
 
   // CHECK IF PHONE ALREADY EXISTS
-  for (let i = 1; i < data.length; i++) {
-
-    const row = data[i];
-
-    if (normalise(row[C.PHONE - 1]) === normalise(phone)) {
-
-      return {
-        success: false,
-        message: 'This number is already registered. Please log in.'
-      };
-    }
-  }
+  if (rowsFor(phone).length) return { success: false, message: 'This number is already registered. Please log in.' };
 
   // CREATE NEW USER
   const joiningDate = new Date().toLocaleDateString(
@@ -151,11 +131,13 @@ function updatePassword(phone, newPassword) {
 
   const sheet = getSheet();
   const data  = sheet.getDataRange().getValues();
+  // Only after an admin has cleared the old password (in every row with this number),
+  // so nobody can take over an account with just a phone number.
+  const locked = rowsFor(phone).find(function (r) { return String(r[C.PASSWORD - 1]).trim(); });
   for (let i = 1; i < data.length; i++) {
-    if (normalise(data[i][C.PHONE - 1]) !== normalise(phone)) continue;
-    // Only after an admin has cleared the old password, so nobody can take over an account with just a phone number.
-    if (String(data[i][C.PASSWORD - 1]).trim()) {
-      tellAdmin(data[i]);
+    if (ten(phone).length < 8 || ten(data[i][C.PHONE - 1]) !== ten(phone)) continue;
+    if (locked) {
+      tellAdmin(locked);
       return { success: false, message: 'To reset your password, message DPC on WhatsApp first. We\'ll unlock it, then try again here.' };
     }
     sheet.getRange(i + 1, C.PASSWORD).setValue(hashPassword(newPassword));
@@ -172,7 +154,7 @@ function tellAdmin(row) {
   try {
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'DPC password reset: ' + row[C.NAME - 1],
       row[C.NAME - 1] + ' (' + row[C.PHONE - 1] + ') asked to reset their password.\n\n' +
-      'Check it is really them on WhatsApp from this number, then clear their Password cell (column C) in the Data tab and ask them to set a new one straight away.');
+      'Check it is really them on WhatsApp from this number, then clear their Password cell (column C) in the Data tab, in every row with this number, and ask them to set a new one straight away.');
   } catch (e) { console.error(e); }
 }
 
@@ -183,7 +165,7 @@ function wrapped(phone) {
   const cache = CacheService.getScriptCache(), k = 'unknown:' + Math.floor(Date.now() / 36e5), miss = Number(cache.get(k) || 0);
   if (miss >= 200) return { success: false, message: 'Too many tries right now. Please log in, or try again in an hour.' };
 
-  const row = getSheet().getDataRange().getValues().slice(1).find(function (r) { return ten(r[C.PHONE - 1]) === p; });
+  const row = rowsFor(phone)[0];
   if (!row) {
     cache.put(k, String(miss + 1), 3600);
     return { success: false, message: 'We can\'t find that number. Use the one you registered with.' };
@@ -201,8 +183,7 @@ function wrapped(phone) {
 // DASHBOARD VISIT — first open of the day per player; later opens that day are skipped.
 function visit(phone) {
   if (!phone) return { success: false, message: 'Phone required' };
-  const data = getSheet().getDataRange().getValues();
-  const row = data.slice(1).find(function (r) { return normalise(r[C.PHONE - 1]) === normalise(phone); });
+  const row = rowsFor(phone)[0];
   if (!row) return { success: false, message: 'Player not found' };   // only registered players are logged
 
   const ss = SpreadsheetApp.getActiveSpreadsheet(), tz = ss.getSpreadsheetTimeZone(), now = new Date();
@@ -216,7 +197,7 @@ function visit(phone) {
     const last = log.getLastRow(), n = Math.min(last - 1, 1000);
     const recent = n > 0 ? log.getRange(last - n + 1, 1, n, 2).getDisplayValues() : [];
     for (let i = recent.length - 1; i >= 0 && recent[i][0] === today; i--)
-      if (normalise(recent[i][1]) === normalise(phone)) return { success: true, logged: false };
+      if (ten(recent[i][1]) === ten(phone)) return { success: true, logged: false };
     // Plain text, so Sheets doesn't turn the date into a locale date the check above can't match.
     log.getRange(last + 1, 1, 1, 4).setNumberFormat('@')
       .setValues([[today, String(row[C.PHONE - 1]), row[C.NAME - 1], Utilities.formatDate(now, tz, 'HH:mm')]]);
@@ -229,6 +210,11 @@ function visit(phone) {
 // HELPERS
 function getSheet() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TAB);
+}
+
+function rowsFor(phone) {
+  const p = ten(phone);
+  return p.length < 8 ? [] : getSheet().getDataRange().getValues().slice(1).filter(function (r) { return ten(r[C.PHONE - 1]) === p; });
 }
 
 function buildPlayerObj(row) {
@@ -247,12 +233,9 @@ function dashKey(phone) {
     .map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
 }
 
+// Numbers are compared by their last 10 digits, so +91, 0, spaces and dashes never matter.
 function ten(phone) {
   return String(phone || '').replace(/\D/g, '').slice(-10);
-}
-
-function normalise(val) {
-  return String(val).trim().replace(/\s+/g, '');
 }
 
 function hashPassword(password) {
