@@ -88,7 +88,8 @@ function wrap(player, matches, boards, dpl){
 }
 // Played the league but no DPC match yet: a short story with the league record.
 const only = (player, dpl) => dpl && { name: String(player.name || session().name || 'Player').trim().split(/\s+/)[0], dpl, short: true };
-const session = () => { try { return JSON.parse(localStorage.getItem('dpcPlayerSession')) || {}; } catch (e) { return {}; } };
+let peek = null; // set when the player came in with phone + first name: view only, nothing saved
+const session = () => { if (peek) return { name: peek.name }; try { return JSON.parse(localStorage.getItem('dpcPlayerSession')) || {}; } catch (e) { return {}; } };
 // "27.05.2026, 3; 04.06.2026, 3.1" → points. A jump over 0.5 is a change of venue scale, not form: start after it.
 function curve(h, now){
   let p = String(h || '').split(';').map(x => { const m = x.match(/(\d+)\.(\d+)\.(\d{4}),\s*([\d.]+)/); return m && { t: Date.UTC(m[3], m[2] - 1, m[1]), m: m[2] - 1, r: n(m[4]) }; }).filter(x => x && x.r);
@@ -318,21 +319,24 @@ const ONLY = ['amaya']; // early look: leaderboard names that may open it; set t
 let act = () => {};
 function note(a, b, c, line, label, f, out){ SC = [() => cover(a, b, c, sm(line[0], 24, 540) + sm(line[1] || '', 24, 561) + (label ? `<g class="gl" data-act="1" role="button" tabindex="0"><rect x="24" y="576" width="${out ? 88 : 132}" height="46" rx="23" fill="${INK}"/>${sm(label, out ? 68 : 90, 605, WHT, 'text-anchor="middle"', 17)}</g>` : '') + (out ? `<g class="gl" data-out="1" role="button" tabindex="0"><rect x="114" y="576" width="74" height="46" fill="transparent"/>${sm('Log out', 122, 605, INK, 'text-decoration="underline"', 16)}</g>` : ''))]; act = f || (() => {}); st.replaceChildren(); show(0); }
 // Log in without leaving Wrapped: same players API and same saved session as /login/
-const logout = () => ['dpcDashKey', 'dpcPlayerSession', 'dpcPlayerPhone', 'dpcPlayerSessionSavedAt'].forEach(k => localStorage.removeItem(k));
+const logout = () => { peek = null; ['dpcDashKey', 'dpcPlayerSession', 'dpcPlayerPhone', 'dpcPlayerSessionSavedAt'].forEach(k => localStorage.removeItem(k)); };
 const API = 'https://script.google.com/macros/s/AKfycbxBKSqH8hrrf_8K55R1jOZm8g7tY4phD0pL_dSLgV3_0eSaI05kMGGAur5EhWDLCSyN/exec';
-function login(){
-  SC = [() => [PINK, mark(INK) + `<g transform="translate(270 590) rotate(24) scale(1.05)">${racket(RED, PINK, INK)}</g>` + big('Log in.', 24, 116, 62, INK, 'class="rise"') + sm('Your 2026 is ready to play.', 24, 146, INK, '', 18)]]; st.replaceChildren(); show(0);
-  st.lastElementChild.insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label><label>Password<input name="password" type="password" autocomplete="current-password"></label><p role="alert"></p><button>Show my year</button><a href="../login/?tab=forgot">Forgot password?</a></form>`);
+function login(forgot){
+  const [title, sub] = forgot ? ['No worries.', 'See your Wrapped with your name.'] : ['Log in.', 'Your 2026 is ready to play.'];
+  SC = [() => [PINK, mark(INK) + `<g transform="translate(270 ${forgot ? 620 : 590}) rotate(24) scale(1.05)">${racket(RED, PINK, INK)}</g>` + big(title, 24, 116, 62, INK, 'class="rise"') + sm(sub, 24, 146, INK, '', 18)]]; st.replaceChildren(); show(0);
+  st.lastElementChild.insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label>${forgot ? '<label>First name you signed up with<input name="first" autocomplete="given-name"></label>' : '<label>Password<input name="password" type="password" autocomplete="current-password"></label>'}<p role="alert"></p><button>Show my year</button><a href="#" data-swap>${forgot ? 'I remember my password' : 'Forgot password?'}</a>${forgot ? '<a href="../login/?tab=forgot">Set a new password</a>' : ''}</form>`);
   const f = st.querySelector('.log'), p = f.querySelector('p'), b = f.querySelector('button');
-  f.querySelector('a').onclick = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} };
+  f.querySelector('[data-swap]').onclick = e => { e.preventDefault(); e.stopPropagation(); login(!forgot); };
+  if (forgot) f.lastElementChild.onclick = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} };
   f.onsubmit = async e => {
-    e.preventDefault(); const phone = f.phone.value.trim(), password = f.password.value; p.textContent = '';
-    if (!phone || !password) return p.textContent = 'Enter your phone number and password.';
+    e.preventDefault(); const phone = f.phone.value.trim(), secret = (forgot ? f.first : f.password).value; p.textContent = '';
+    if (!phone || !secret.trim()) return p.textContent = `Enter your phone number and ${forgot ? 'first name' : 'password'}.`;
     b.disabled = true; b.textContent = 'Checking…';
     try {
-      const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'login', phone, password }) });
+      const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(forgot ? { action: 'wrapped', phone, name: secret } : { action: 'login', phone, password: secret }) });
       if (!a.success) { p.textContent = a.message || 'That didn’t work. Try again.'; return; }
-      Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));
+      if (forgot) peek = a;
+      else Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));
       load();
     } catch (err) { window.DPC?.report('Wrapped: login', err); p.textContent = 'Couldn’t reach the server. Try again.'; }
     finally { b.disabled = false; b.textContent = 'Show my year'; }
@@ -348,11 +352,11 @@ const boards = async () => {
 const waiting = () => { SC = [() => [GRN, mark(WHT) + `<g class="fill" transform="translate(180 270) scale(1.2)">${racket(PINK, GRN, INK, 30, BALL, 0)}</g><rect x="-60" y="470" width="480" height="500" fill="${GRN}"/>` + big('Warming up.', 24, 540, 46, WHT) + sm('Counting your games.', 24, 572, BALL, '', 18)]]; st.replaceChildren(); show(0); };
 async function load(){
   const key = localStorage.getItem('dpcDashKey');
-  if (!key || !localStorage.getItem('dpcPlayerSession')) { boards().catch(() => {}); return login(); } // boards are ready by the time they have logged in
+  if (!peek && (!key || !localStorage.getItem('dpcPlayerSession'))) { boards().catch(() => {}); return login(); } // boards are ready by the time they have logged in
   waiting();
   try {
     const [me, rows, dpl] = await Promise.all([
-      json(`${SB.url}/rest/v1/rpc/dashboard_for`, { method: 'POST', headers: H, body: JSON.stringify({ k: key }) }),
+      peek || json(`${SB.url}/rest/v1/rpc/dashboard_for`, { method: 'POST', headers: H, body: JSON.stringify({ k: key }) }),
       boards(),
       Promise.all([json('../league/teams/teams.json?v=2'), json('../league/results/results.json?v=1'), json('names.json?v=2'), json('titles.json?v=1')]).then(([teams, r, names, titles]) => ({ teams, ties: r.ties, names, titles })).catch(() => null),
     ]);

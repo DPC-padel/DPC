@@ -9,6 +9,12 @@
 //  number with the DASH_SECRET Script Property — the same value as in the Ratings
 //  script). The Dashboard needs it to read their data.
 //
+//  POST { action: 'wrapped', phone, name } → Wrapped without a password: phone and
+//  first name must match. Returns that player's stats to look at, never their key,
+//  so it can't log in, change a password or add games. 5 wrong tries = 1 hour block.
+//
+//  A reset request on a locked account emails the script owner.
+//
 //  POST { action: 'visit', phone } → one row per player per day in the
 //  Dashboard_Visits tab (Date, Phone, Name, First open). The Dashboard sends it
 //  on every open, so this shows who opens it each day.
@@ -24,8 +30,6 @@ const C = {
 };
 
 function doGet(e) {
-  const action = e.parameter.action;
-  if (action === 'getPlayer')    return respond(getPlayer(e.parameter.phone));
   return respond({ success: false, message: 'Unknown action' });
 }
 
@@ -35,6 +39,7 @@ function doPost(e) {
   if (action === 'login')          return respond(login(body.phone, body.password));
   if (action === 'register')       return respond(register(body));
   if (action === 'updatePassword') return respond(updatePassword(body.phone, body.newPassword));
+  if (action === 'wrapped')        return respond(wrapped(body.phone, body.name));
   if (action === 'visit')          return respond(visit(body.phone));
   return respond({ success: false, message: 'Unknown action' });
 }
@@ -136,17 +141,6 @@ function login(phone, password) {
   };
 }
 
-// GET SINGLE PLAYER
-function getPlayer(phone) {
-  if (!phone) return { success: false, message: 'Phone required' };
-  const data = getSheet().getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (normalise(data[i][C.PHONE - 1]) === normalise(phone))
-      return { success: true, player: buildPlayerObj(data[i]) };
-  }
-  return { success: false, message: 'Player not found' };
-}
-
 // UPDATE PASSWORD
 function updatePassword(phone, newPassword) {
   if (!phone || !newPassword)
@@ -159,12 +153,48 @@ function updatePassword(phone, newPassword) {
   for (let i = 1; i < data.length; i++) {
     if (normalise(data[i][C.PHONE - 1]) !== normalise(phone)) continue;
     // Only after an admin has cleared the old password, so nobody can take over an account with just a phone number.
-    if (String(data[i][C.PASSWORD - 1]).trim())
+    if (String(data[i][C.PASSWORD - 1]).trim()) {
+      tellAdmin(data[i]);
       return { success: false, message: 'To reset your password, message DPC on WhatsApp first. We\'ll unlock it, then try again here.' };
+    }
     sheet.getRange(i + 1, C.PASSWORD).setValue(hashPassword(newPassword));
     return { success: true, message: 'Password updated.' };
   }
   return { success: false, message: 'Player not found.' };
+}
+
+// One email per player every 6 hours. A failed email never breaks the reply.
+function tellAdmin(row) {
+  const cache = CacheService.getScriptCache(), k = 'reset:' + ten(row[C.PHONE - 1]);
+  if (cache.get(k)) return;
+  cache.put(k, '1', 21600);
+  try {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'DPC password reset: ' + row[C.NAME - 1],
+      row[C.NAME - 1] + ' (' + row[C.PHONE - 1] + ') asked to reset their password.\n\n' +
+      'Check it is really them on WhatsApp from this number, then clear their Password cell (column C) in the Data tab and ask them to set a new one straight away.');
+  } catch (e) { console.error(e); }
+}
+
+// WRAPPED WITHOUT A PASSWORD — view only
+function wrapped(phone, name) {
+  const p = ten(phone), first = firstName(name);
+  if (p.length < 8 || !first) return { success: false, message: 'Enter your phone number and first name.' };
+  const cache = CacheService.getScriptCache(), k = 'wrong:' + p, wrong = Number(cache.get(k) || 0);
+  if (wrong >= 5) return { success: false, message: 'Too many tries. Try again in an hour.' };
+
+  const row = getSheet().getDataRange().getValues().slice(1)
+    .find(function (r) { return ten(r[C.PHONE - 1]) === p && firstName(r[C.NAME - 1]) === first; });
+  if (!row) {
+    cache.put(k, String(wrong + 1), 3600);
+    return { success: false, message: 'That number and name don\'t match. Use the name you registered with.' };
+  }
+  const res = UrlFetchApp.fetch('https://zruqzybdpniofxbcwuat.supabase.co/rest/v1/rpc/dashboard_for', {
+    method: 'post', contentType: 'application/json',
+    headers: { apikey: 'sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy' },
+    payload: JSON.stringify({ k: dashKey(row[C.PHONE - 1]) })
+  });
+  const me = JSON.parse(res.getContentText()) || {};
+  return { success: true, name: row[C.NAME - 1], player: me.player || null, matches: me.matches || [] };
 }
 
 // DASHBOARD VISIT — first open of the day per player; later opens that day are skipped.
@@ -214,6 +244,14 @@ function dashKey(phone) {
   const d = String(phone).replace(/\D/g, ''), ten = d.length > 10 ? d.slice(-10) : d;
   return Utilities.computeHmacSha256Signature(ten, secret)
     .map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+}
+
+function ten(phone) {
+  return String(phone || '').replace(/\D/g, '').slice(-10);
+}
+
+function firstName(name) {
+  return String(name || '').trim().split(/\s+/)[0].toLowerCase();
 }
 
 function normalise(val) {
