@@ -29,7 +29,7 @@ text{font-family:Archivo,Arial,sans-serif;font-weight:900;font-stretch:125%;lett
 .arc{offset-rotate:0deg;animation:arc 1s cubic-bezier(.35,.1,.6,1) both}@keyframes arc{from{offset-distance:0%}to{offset-distance:100%}}
 .gl{cursor:pointer}@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 
-.fill .pop{animation:fill 2.6s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes fill{0%{transform:scale(0)}14%,72%{transform:scale(1)}86%,100%{transform:scale(0)}}/* Archivo, SIL Open Font License 1.1, github.com/Omnibus-Type/Archivo */
+section{container-type:size}.log{--u:min(100cqw / 360,100cqh / 640);position:absolute;left:calc(50cqw - 156*var(--u));top:calc(50cqh - 146*var(--u));width:calc(312*var(--u));display:grid;gap:calc(11*var(--u));font:650 calc(15*var(--u)) Archivo,sans-serif;color:#17120f}.log label{display:grid;gap:calc(5*var(--u))}.log input{font:650 max(16px,calc(17*var(--u))) Archivo,sans-serif;color:#17120f;background:#fffdfa;border:2.5px solid #17120f;border-radius:calc(12*var(--u));padding:calc(12*var(--u)) calc(14*var(--u));width:100%;-webkit-user-select:text;user-select:text}.log input:focus{outline:3px solid #e8432b;outline-offset:1px}.log ::placeholder{color:#7d726b}.log p{min-height:calc(18*var(--u));line-height:1.25}.log button{font:900 calc(18*var(--u)) Archivo,sans-serif;font-stretch:115%;color:#fffdfa;background:#17120f;border:0;border-radius:99px;padding:calc(16*var(--u));cursor:pointer}.log button:disabled{opacity:.6}.log a{color:#17120f;justify-self:start;padding:calc(6*var(--u)) 0}.fill .pop{animation:fill 2.6s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes fill{0%{transform:scale(0)}14%,72%{transform:scale(1)}86%,100%{transform:scale(0)}}/* Archivo, SIL Open Font License 1.1, github.com/Omnibus-Type/Archivo */
 @font-face{font-family:Archivo;src:url(archivo.woff2) format('woff2');font-weight:600 900;font-stretch:100% 125%;font-display:swap}
 .gl:focus-visible{outline:3px solid #fffdfa}
 </style>
@@ -316,7 +316,26 @@ function save(){ const a = document.createElement('a'); a.href = URL.createObjec
 const ONLY = ['amaya']; // early look: leaderboard names that may open it; set to null to open it for everyone
 let act = () => {};
 function note(a, b, c, line, label, f){ SC = [() => cover(a, b, c, sm(line[0], 24, 540) + sm(line[1] || '', 24, 561) + (label ? `<g class="gl" data-act="1" role="button" tabindex="0"><rect x="24" y="576" width="132" height="46" rx="23" fill="${INK}"/>${sm(label, 90, 605, WHT, 'text-anchor="middle"', 17)}</g>` : ''))]; act = f || (() => {}); st.replaceChildren(); show(0); }
-const login = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} location.href = '../login/'; };
+// Log in without leaving Wrapped: same players API and same saved session as /login/
+const API = 'https://script.google.com/macros/s/AKfycbxBKSqH8hrrf_8K55R1jOZm8g7tY4phD0pL_dSLgV3_0eSaI05kMGGAur5EhWDLCSyN/exec';
+function login(){
+  SC = [() => [PINK, mark(INK) + `<g transform="translate(270 590) rotate(24) scale(1.05)">${racket(RED, PINK, INK)}</g>` + big('Log in.', 24, 116, 62, INK, 'class="rise"') + sm('Your 2026 is ready to play.', 24, 146, INK, '', 18)]]; st.replaceChildren(); show(0);
+  st.lastElementChild.insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label><label>Password<input name="password" type="password" autocomplete="current-password"></label><p role="alert"></p><button>Show my year</button><a href="../login/?tab=forgot">Forgot password?</a></form>`);
+  const f = st.querySelector('.log'), p = f.querySelector('p'), b = f.querySelector('button');
+  f.querySelector('a').onclick = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} };
+  f.onsubmit = async e => {
+    e.preventDefault(); const phone = f.phone.value.trim(), password = f.password.value; p.textContent = '';
+    if (!phone || !password) return p.textContent = 'Enter your phone number and password.';
+    b.disabled = true; b.textContent = 'Checking…';
+    try {
+      const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'login', phone, password }) });
+      if (!a.success) { p.textContent = a.message || 'That didn’t work. Try again.'; return; }
+      Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));
+      load();
+    } catch (err) { window.DPC?.report('Wrapped: login', err); p.textContent = 'Couldn’t reach the server. Try again.'; }
+    finally { b.disabled = false; b.textContent = 'Show my year'; }
+  };
+}
 const json = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error(`${r.status} ${u.split('?')[0]}`); return r.json(); };
 const boards = async () => {
   try { const k = JSON.parse(sessionStorage.getItem('dpcBoards')); if (Date.now() - k.at < 6e5) return k.rows; } catch (e) {}
@@ -327,8 +346,7 @@ const boards = async () => {
 const waiting = () => { SC = [() => [GRN, mark(WHT) + `<g class="fill" transform="translate(180 270) scale(1.2)">${racket(PINK, GRN, INK, 30, BALL, 0)}</g><rect x="-60" y="470" width="480" height="500" fill="${GRN}"/>` + big('Warming up.', 24, 540, 46, WHT) + sm('Counting your games.', 24, 572, BALL, '', 18)]]; st.replaceChildren(); show(0); };
 async function load(){
   const key = localStorage.getItem('dpcDashKey');
-  if (!key) boards().catch(() => {}); // ready by the time they have logged in
-  if (!key) return note('Padel', 'Wrapped', '2026.', ['Log in to see', 'your year.'], 'Log in', login);
+  if (!key) { boards().catch(() => {}); return login(); } // boards are ready by the time they have logged in
   waiting();
   try {
     const [me, rows, dpl] = await Promise.all([
@@ -336,7 +354,7 @@ async function load(){
       boards(),
       Promise.all([json('../league/teams/teams.json?v=2'), json('../league/results/results.json?v=1'), json('names.json?v=2'), json('titles.json?v=1')]).then(([teams, r, names, titles]) => ({ teams, ties: r.ties, names, titles })).catch(() => null),
     ]);
-    if (!me?.player && !session().name) return note('One', 'more', 'time.', ['Please log in', 'once more.'], 'Log in', () => { ['dpcDashKey', 'dpcPlayerSession'].forEach(k => localStorage.removeItem(k)); login(); });
+    if (!me?.player && !session().name) { ['dpcDashKey', 'dpcPlayerSession'].forEach(k => localStorage.removeItem(k)); return login(); }
     const w = wrap(me?.player || {}, me?.matches || [], Object.fromEntries(rows.map(r => [r.source, r.payload])), dpl);
     if (!w) return note('Your year', 'starts', 'now.', ['No DPC matches', 'in 2026 yet.'], 'See games', () => location.href = '../calender/');
     if (ONLY && !ONLY.includes(w.key) && location.hostname !== 'localhost') return note('Coming', 'very', 'soon.', ['Your 2026 on court', 'is warming up.'], 'See games', () => location.href = '../calender/');
