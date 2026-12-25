@@ -336,24 +336,35 @@ function note(a, b, c, line, label, f, out){ SC = [() => cover(a, b, c, sm(line[
 // Log in without leaving Wrapped: same players API and same saved session as /login/
 const logout = () => { peek = null; ['dpcDashKey', 'dpcPlayerSession', 'dpcPlayerPhone', 'dpcPlayerSessionSavedAt'].forEach(k => localStorage.removeItem(k)); };
 const API = 'https://script.google.com/macros/s/AKfycbxBKSqH8hrrf_8K55R1jOZm8g7tY4phD0pL_dSLgV3_0eSaI05kMGGAur5EhWDLCSyN/exec';
-function login(forgot){
+// Wrong or forgotten password: say so kindly and open Wrapped anyway, view only, with nothing more to tap.
+async function noWorries(phone){
+  waiting('No worries.', 'We’ll still serve your Wrapped.', 'Change your password later.'); boards().catch(() => {});
+  try {
+    const [a] = await Promise.all([json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'wrapped', phone }) }), new Promise(r => setTimeout(r, 2200))]); // long enough to read
+    if (!a.success) return login(true, phone, a.message);
+    peek = a; load(true);
+  } catch (err) { window.DPC?.report('Wrapped: login', err); login(true, phone, OOPS); }
+}
+const OOPS = 'Double fault, and it’s ours. Take another serve in a minute.';
+function login(forgot, was = '', msg = ''){
   const [title, sub] = forgot ? ['No worries.', 'Your number is enough for Wrapped.'] : ['Log in.', 'Your 2026 is ready to play.'];
   SC = [() => [PINK, mark(INK) + `<g transform="translate(270 ${590}) rotate(24) scale(1.05)">${racket(RED, PINK, INK)}</g>` + big(title, 24, 116, 62, INK, 'class="rise"') + sm(sub, 24, 146, INK, '', 18)]]; st.replaceChildren(); show(0);
   st.lastElementChild.insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label>${forgot ? '' : '<label>Password<input name="password" type="password" autocomplete="current-password"></label>'}<p role="alert"></p><button>Show my year</button><a href="#" data-swap>${forgot ? 'I remember my password' : 'Forgot password?'}</a>${forgot ? '<a href="../login/?tab=forgot">Set a new password</a>' : ''}</form>`);
   const f = st.querySelector('.log'), p = f.querySelector('p'), b = f.querySelector('button');
-  f.querySelector('[data-swap]').onclick = e => { e.preventDefault(); e.stopPropagation(); login(!forgot); };
+  f.querySelector('[data-swap]').onclick = e => { e.preventDefault(); e.stopPropagation(); const v = tidy(f.phone.value); if (!forgot && v) noWorries(v); else login(!forgot, v); };
+  f.phone.value = was; p.textContent = msg;
   if (forgot) f.lastElementChild.onclick = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} };
   f.onsubmit = async e => {
-    e.preventDefault(); const phone = f.phone.value = f.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''), secret = forgot ? '' : f.password.value; p.textContent = '';
+    e.preventDefault(); const phone = f.phone.value = tidy(f.phone.value), secret = forgot ? '' : f.password.value; p.textContent = '';
     if (!phone || !forgot && !secret) return p.textContent = `Enter your phone number${forgot ? '' : ' and password'}.`;
+    if (forgot) return noWorries(phone);
     b.disabled = true; b.textContent = 'Checking…';
     try {
-      const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(forgot ? { action: 'wrapped', phone } : { action: 'login', phone, password: secret }) });
-      if (!a.success) { p.textContent = a.message || 'That didn’t work. Try again.'; return; }
-      if (forgot) peek = a;
-      else Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));
+      const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'login', phone, password: secret }) });
+      if (!a.success) return noWorries(phone);
+      Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));
       load();
-    } catch (err) { window.DPC?.report('Wrapped: login', err); p.textContent = 'Double fault, and it’s ours. Take another serve in a minute.'; }
+    } catch (err) { window.DPC?.report('Wrapped: login', err); p.textContent = OOPS; }
     finally { b.disabled = false; b.textContent = 'Show my year'; }
   };
 }
@@ -364,9 +375,10 @@ const boards = async () => {
   try { sessionStorage.setItem('dpcBoards', JSON.stringify({ at: Date.now(), rows })); } catch (e) {}
   return rows;
 };
-const waiting = () => { SC = [() => [GRN, mark(WHT) + `<g class="fill" transform="translate(180 270) scale(1.2)">${racket(PINK, GRN, INK, 30, BALL, 0)}</g><rect x="-60" y="470" width="480" height="500" fill="${GRN}"/>` + big('Warming up.', 24, 540, 46, WHT) + sm('Counting your games.', 24, 572, BALL, '', 18)]]; st.replaceChildren(); show(0); };
+const tidy = v => v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+const waiting = (t = 'Warming up.', a = 'Counting your games.', b = '') => { SC = [() => [GRN, mark(WHT) + `<g class="fill" transform="translate(180 270) scale(1.2)">${racket(PINK, GRN, INK, 30, BALL, 0)}</g><rect x="-60" y="470" width="480" height="500" fill="${GRN}"/>` + big(t, 24, 540, 46, WHT) + sm(a, 24, 572, BALL, '', 18) + sm(b, 24, 596, WHT, '', 18)]]; st.replaceChildren(); show(0); };
 addEventListener('hashchange', () => location.reload());
-async function load(){
+async function load(said){
   const code = location.hash.slice(1);
   if (code && !peek) {
     waiting();
@@ -377,7 +389,7 @@ async function load(){
   }
   const key = localStorage.getItem('dpcDashKey');
   if (!peek && (!key || !localStorage.getItem('dpcPlayerSession'))) { boards().catch(() => {}); return login(); } // boards are ready by the time they have logged in
-  waiting();
+  if (said !== true) waiting();
   try {
     const [me, rows, dpl] = await Promise.all([
       peek || json(`${SB.url}/rest/v1/rpc/dashboard_for`, { method: 'POST', headers: H, body: JSON.stringify({ k: key }) }),
