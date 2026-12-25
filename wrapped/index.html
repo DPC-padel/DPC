@@ -322,18 +322,18 @@ function note(a, b, c, line, label, f, out){ SC = [() => cover(a, b, c, sm(line[
 const logout = () => { peek = null; ['dpcDashKey', 'dpcPlayerSession', 'dpcPlayerPhone', 'dpcPlayerSessionSavedAt'].forEach(k => localStorage.removeItem(k)); };
 const API = 'https://script.google.com/macros/s/AKfycbxBKSqH8hrrf_8K55R1jOZm8g7tY4phD0pL_dSLgV3_0eSaI05kMGGAur5EhWDLCSyN/exec';
 function login(forgot){
-  const [title, sub] = forgot ? ['No worries.', 'See your Wrapped with your name.'] : ['Log in.', 'Your 2026 is ready to play.'];
-  SC = [() => [PINK, mark(INK) + `<g transform="translate(270 ${forgot ? 620 : 590}) rotate(24) scale(1.05)">${racket(RED, PINK, INK)}</g>` + big(title, 24, 116, 62, INK, 'class="rise"') + sm(sub, 24, 146, INK, '', 18)]]; st.replaceChildren(); show(0);
-  st.lastElementChild.insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label>${forgot ? '<label>First name you signed up with<input name="first" autocomplete="given-name"></label>' : '<label>Password<input name="password" type="password" autocomplete="current-password"></label>'}<p role="alert"></p><button>Show my year</button><a href="#" data-swap>${forgot ? 'I remember my password' : 'Forgot password?'}</a>${forgot ? '<a href="../login/?tab=forgot">Set a new password</a>' : ''}</form>`);
+  const [title, sub] = forgot ? ['No worries.', 'Your number is enough for Wrapped.'] : ['Log in.', 'Your 2026 is ready to play.'];
+  SC = [() => [PINK, mark(INK) + `<g transform="translate(270 ${590}) rotate(24) scale(1.05)">${racket(RED, PINK, INK)}</g>` + big(title, 24, 116, 62, INK, 'class="rise"') + sm(sub, 24, 146, INK, '', 18)]]; st.replaceChildren(); show(0);
+  st.lastElementChild.insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label>${forgot ? '' : '<label>Password<input name="password" type="password" autocomplete="current-password"></label>'}<p role="alert"></p><button>Show my year</button><a href="#" data-swap>${forgot ? 'I remember my password' : 'Forgot password?'}</a>${forgot ? '<a href="../login/?tab=forgot">Set a new password</a>' : ''}</form>`);
   const f = st.querySelector('.log'), p = f.querySelector('p'), b = f.querySelector('button');
   f.querySelector('[data-swap]').onclick = e => { e.preventDefault(); e.stopPropagation(); login(!forgot); };
   if (forgot) f.lastElementChild.onclick = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} };
   f.onsubmit = async e => {
-    e.preventDefault(); const phone = f.phone.value.trim(), secret = (forgot ? f.first : f.password).value; p.textContent = '';
-    if (!phone || !secret.trim()) return p.textContent = `Enter your phone number and ${forgot ? 'first name' : 'password'}.`;
+    e.preventDefault(); const phone = f.phone.value.trim(), secret = forgot ? '' : f.password.value; p.textContent = '';
+    if (!phone || !forgot && !secret) return p.textContent = `Enter your phone number${forgot ? '' : ' and password'}.`;
     b.disabled = true; b.textContent = 'Checking…';
     try {
-      const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(forgot ? { action: 'wrapped', phone, name: secret } : { action: 'login', phone, password: secret }) });
+      const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(forgot ? { action: 'wrapped', phone } : { action: 'login', phone, password: secret }) });
       if (!a.success) { p.textContent = a.message || 'That didn’t work. Try again.'; return; }
       if (forgot) peek = a;
       else Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));

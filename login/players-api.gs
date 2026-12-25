@@ -9,9 +9,10 @@
 //  number with the DASH_SECRET Script Property — the same value as in the Ratings
 //  script). The Dashboard needs it to read their data.
 //
-//  POST { action: 'wrapped', phone, name } → Wrapped without a password: phone and
-//  first name must match. Returns that player's stats to look at, never their key,
-//  so it can't log in, change a password or add games. 5 wrong tries = 1 hour block.
+//  POST { action: 'wrapped', phone } → Wrapped without a password, by number alone.
+//  Returns first name and stats to look at, never the key or phone, so it can't log in,
+//  change a password or add games. 200 unknown numbers in an hour pauses it, so nobody
+//  can run through lists of numbers.
 //
 //  A reset request on a locked account emails the script owner.
 //
@@ -39,7 +40,7 @@ function doPost(e) {
   if (action === 'login')          return respond(login(body.phone, body.password));
   if (action === 'register')       return respond(register(body));
   if (action === 'updatePassword') return respond(updatePassword(body.phone, body.newPassword));
-  if (action === 'wrapped')        return respond(wrapped(body.phone, body.name));
+  if (action === 'wrapped')        return respond(wrapped(body.phone));
   if (action === 'visit')          return respond(visit(body.phone));
   return respond({ success: false, message: 'Unknown action' });
 }
@@ -176,17 +177,16 @@ function tellAdmin(row) {
 }
 
 // WRAPPED WITHOUT A PASSWORD — view only
-function wrapped(phone, name) {
-  const p = ten(phone), first = firstName(name);
-  if (p.length < 8 || !first) return { success: false, message: 'Enter your phone number and first name.' };
-  const cache = CacheService.getScriptCache(), k = 'wrong:' + p, wrong = Number(cache.get(k) || 0);
-  if (wrong >= 5) return { success: false, message: 'Too many tries. Try again in an hour.' };
+function wrapped(phone) {
+  const p = ten(phone);
+  if (p.length < 8) return { success: false, message: 'Enter your phone number.' };
+  const cache = CacheService.getScriptCache(), k = 'unknown:' + Math.floor(Date.now() / 36e5), miss = Number(cache.get(k) || 0);
+  if (miss >= 200) return { success: false, message: 'Too many tries right now. Please log in, or try again in an hour.' };
 
-  const row = getSheet().getDataRange().getValues().slice(1)
-    .find(function (r) { return ten(r[C.PHONE - 1]) === p && firstName(r[C.NAME - 1]) === first; });
+  const row = getSheet().getDataRange().getValues().slice(1).find(function (r) { return ten(r[C.PHONE - 1]) === p; });
   if (!row) {
-    cache.put(k, String(wrong + 1), 3600);
-    return { success: false, message: 'That number and name don\'t match. Use the name you registered with.' };
+    cache.put(k, String(miss + 1), 3600);
+    return { success: false, message: 'We can\'t find that number. Use the one you registered with.' };
   }
   const res = UrlFetchApp.fetch('https://zruqzybdpniofxbcwuat.supabase.co/rest/v1/rpc/dashboard_for', {
     method: 'post', contentType: 'application/json',
@@ -194,7 +194,8 @@ function wrapped(phone, name) {
     payload: JSON.stringify({ k: dashKey(row[C.PHONE - 1]) })
   });
   const me = JSON.parse(res.getContentText()) || {};
-  return { success: true, name: row[C.NAME - 1], player: me.player || null, matches: me.matches || [] };
+  if (me.player) delete me.player.phone;
+  return { success: true, name: String(row[C.NAME - 1]).trim().split(/\s+/)[0], player: me.player || null, matches: me.matches || [] };
 }
 
 // DASHBOARD VISIT — first open of the day per player; later opens that day are skipped.
@@ -248,10 +249,6 @@ function dashKey(phone) {
 
 function ten(phone) {
   return String(phone || '').replace(/\D/g, '').slice(-10);
-}
-
-function firstName(name) {
-  return String(name || '').trim().split(/\s+/)[0].toLowerCase();
 }
 
 function normalise(val) {
