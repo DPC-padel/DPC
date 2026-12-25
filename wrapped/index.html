@@ -6,6 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>Padel Wrapped 2026 · Delhi//PadelCollective</title>
 <meta name="description" content="Your year on court with Delhi Padel Collective."/>
+<meta property="og:title" content="Padel Wrapped 2026"/>
+<meta property="og:description" content="A year on court with Delhi Padel Collective. Tap to open."/>
+<meta property="og:image" content="https://www.padelcollectiveindia.com/wrapped/og.png"/>
+<meta property="og:url" content="https://www.padelcollectiveindia.com/wrapped/"/>
+<meta name="twitter:card" content="summary_large_image"/>
 <meta name="robots" content="noindex"/>
 <meta name="theme-color" content="#17120f"/>
 <link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin/>
@@ -253,7 +258,7 @@ function poster(){
   return `<rect x="24" y="${y0}" width="312" height="${H}" rx="22" fill="${RED}"/>` + big(W.shot.first, 40, y0 + 56, 50, PINK, '', 280) + big(W.shot.shot, 40, y0 + 103, 50, WHT, '', 280) + c.map(cell).join('')
     + stats().slice(0, 3).map((q, i) => T(q[0], 40 + i * 96, y0 + H - 40, 27, WHT, 'data-max="88"') + sm(q[1], 40 + i * 96, y0 + H - 20, WHT, 'data-max="88"', 14)).join('');
 }
-const sShare = () => [PINK, mark(INK) + `<g class="rise">${poster()}</g><g class="gl" data-share="1" role="button" tabindex="0"><rect x="24" y="552" width="200" height="52" rx="26" fill="${INK}"/>${sm('Share my year', 124, 584, WHT, 'text-anchor="middle"', 18)}</g><g class="gl" data-again="1" role="button" tabindex="0"><rect x="234" y="552" width="102" height="52" rx="26" fill="none" stroke="${INK}" stroke-width="2.5"/>${sm('Again', 285, 584, INK, 'text-anchor="middle"', 18)}</g>`];
+const sShare = () => [PINK, mark(INK) + `<g class="rise">${poster()}</g><g class="gl" ${peek?.shared ? 'data-mine' : 'data-share'}="1" role="button" tabindex="0"><rect x="24" y="552" width="200" height="52" rx="26" fill="${INK}"/>${sm(peek?.shared ? 'See your year' : 'Share my year', 124, 584, WHT, 'text-anchor="middle"', 18)}</g><g class="gl" data-again="1" role="button" tabindex="0"><rect x="234" y="552" width="102" height="52" rx="26" fill="none" stroke="${INK}" stroke-width="2.5"/>${sm('Again', 285, 584, INK, 'text-anchor="middle"', 18)}</g>` + (peek?.shared ? '' : `<g class="gl" data-pic="1" role="button" tabindex="0"><rect x="24" y="606" width="200" height="32" fill="transparent"/>${sm('Save as picture', 124, 626, INK, 'text-anchor="middle" text-decoration="underline"', 15)}</g>`)];
 
 // ── story ──
 const bars = (i, c) => SC.length < 2 ? '' : SC.map((_, k) => `<rect x="${24 + k * 312 / SC.length}" y="40" width="${312 / SC.length - 3}" height="3" rx="1.5" fill="${lit(c)}" opacity="${k <= i ? 1 : .35}"/>`).join('');
@@ -281,6 +286,8 @@ st.addEventListener('click', e => {
   if (q('[data-act]')) return act();
   if (q('[data-out]')) { logout(); return login(); }
   if (q('[data-share]')) return share();
+  if (q('[data-pic]')) return sharePic();
+  if (q('[data-mine]')) return location.href = '/wrapped/';
   if (q('[data-again]')) { guess = null; return show(0, x, y); }
   if (q('[data-g]')) { guess = +q('[data-g]').dataset.g; return show(at, x, y); }
   if (q('[data-card]')) { open = q('[data-card]').dataset.card; return show(at, x, y); }
@@ -308,7 +315,15 @@ async function picture(){
   g.drawImage(im, 0, 0, 1080, 1920); await new Promise(r => setTimeout(r, 250)); g.drawImage(im, 0, 0, 1080, 1920); // Safari paints the font only from the second draw
   return new Promise(r => c.toBlob(b => r(new File([b], 'DPC Wrapped 2026.png', { type: 'image/png' })), 'image/png'));
 }
+// ── share link: opens this player's Wrapped without a login, view only (supabase/wrapped-share.sql) ──
+let LINK = null;
+const shareCode = async key => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wrapped:' + key)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 async function share(){
+  if (!LINK) return sharePic();
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { return await navigator.share({ title: 'My Padel Wrapped 2026', text: 'My 2026 on court with Delhi Padel Collective.', url: LINK }); } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(LINK); window.DPC?.toast('Link copied. Paste it anywhere.'); } catch (e) { prompt('Copy your link', LINK); }
+}
+async function sharePic(){
   if (!IMG) return window.DPC?.toast('Your picture is still loading. Try again in a second.');
   if (navigator.canShare?.({ files: [IMG] }) && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ files: [IMG] }); } catch (e) { if (e.name !== 'AbortError') save(); } } else save();
 }
@@ -350,7 +365,16 @@ const boards = async () => {
   return rows;
 };
 const waiting = () => { SC = [() => [GRN, mark(WHT) + `<g class="fill" transform="translate(180 270) scale(1.2)">${racket(PINK, GRN, INK, 30, BALL, 0)}</g><rect x="-60" y="470" width="480" height="500" fill="${GRN}"/>` + big('Warming up.', 24, 540, 46, WHT) + sm('Counting your games.', 24, 572, BALL, '', 18)]]; st.replaceChildren(); show(0); };
+addEventListener('hashchange', () => location.reload());
 async function load(){
+  const code = location.hash.slice(1);
+  if (code && !peek) {
+    waiting();
+    try { peek = await json(`${SB.url}/rest/v1/rpc/wrapped_shared`, { method: 'POST', headers: H, body: JSON.stringify({ t: code }) }); }
+    catch (e) { window.DPC?.report('Wrapped: shared link', e); return note('Out.', 'Second', 'serve?', ['We couldn’t load', 'this year.'], 'Try again', load); }
+    if (!peek) return note('Out.', 'Wrong', 'court.', ['This link doesn’t', 'open a Wrapped.'], 'See yours', () => location.href = '/wrapped/');
+    peek.shared = true;
+  }
   const key = localStorage.getItem('dpcDashKey');
   if (!peek && (!key || !localStorage.getItem('dpcPlayerSession'))) { boards().catch(() => {}); return login(); } // boards are ready by the time they have logged in
   waiting();
@@ -362,8 +386,9 @@ async function load(){
     ]);
     if (!me?.player && !session().name) { logout(); return login(); }
     const w = wrap(me?.player || {}, me?.matches || [], Object.fromEntries(rows.map(r => [r.source, r.payload])), dpl);
-    if (!w) return note('Your year', 'starts', 'now.', ['No DPC matches', 'in 2026 yet.'], 'Home', () => location.href = '/', true);
-    if (ONLY && !ONLY.includes(w.key) && location.hostname !== 'localhost') return note('Coming', 'very', 'soon.', ['Your 2026 on court', 'is warming up.'], 'Home', () => location.href = '/', true);
+    if (!w) return note('Your year', 'starts', 'now.', ['No DPC matches', 'in 2026 yet.'], 'Home', () => location.href = '/', !peek?.shared);
+    if (ONLY && !ONLY.includes(w.key) && location.hostname !== 'localhost') return note('Coming', 'very', 'soon.', ['Your 2026 on court', 'is warming up.'], 'Home', () => location.href = '/', !peek?.shared);
+    LINK = null; const c = peek ? !peek.shared && peek.share : await shareCode(key).catch(() => null); if (c) LINK = `${location.origin}/wrapped/#${c}`;
     start(w);
   } catch (e) { window.DPC?.report('Wrapped: load', e); note('Out.', 'Second', 'serve?', ['We couldn’t load', 'your year.'], 'Try again', load); }
 }

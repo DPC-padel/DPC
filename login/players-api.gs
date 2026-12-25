@@ -165,7 +165,7 @@ function wrapped(phone) {
   const cache = CacheService.getScriptCache(), k = 'unknown:' + Math.floor(Date.now() / 36e5), miss = Number(cache.get(k) || 0);
   if (miss >= 200) return { success: false, message: 'Too many tries right now. Please log in, or try again in an hour.' };
 
-  const row = rowsFor(phone)[0];
+  const row = rowsFor(phone)[0], key = row && dashKey(row[C.PHONE - 1]);
   if (!row) {
     cache.put(k, String(miss + 1), 3600);
     return { success: false, message: 'We can\'t find that number. Use the one you registered with.' };
@@ -173,11 +173,12 @@ function wrapped(phone) {
   const res = UrlFetchApp.fetch('https://zruqzybdpniofxbcwuat.supabase.co/rest/v1/rpc/dashboard_for', {
     method: 'post', contentType: 'application/json',
     headers: { apikey: 'sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy' },
-    payload: JSON.stringify({ k: dashKey(row[C.PHONE - 1]) })
+    payload: JSON.stringify({ k: key })
   });
   const me = JSON.parse(res.getContentText()) || {};
   if (me.player) delete me.player.phone;
-  return { success: true, name: String(row[C.NAME - 1]).trim().split(/\s+/)[0], player: me.player || null, matches: me.matches || [] };
+  return { success: true, name: String(row[C.NAME - 1]).trim().split(/\s+/)[0], player: me.player || null, matches: me.matches || [],
+    share: hashPassword('wrapped:' + key).slice(0, 32) };   // code for their view-only share link (supabase/wrapped-share.sql)
 }
 
 // DASHBOARD VISIT — first open of the day per player; later opens that day are skipped.
