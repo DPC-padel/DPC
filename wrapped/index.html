@@ -63,14 +63,13 @@ section:not(.one) .pg{padding-bottom:calc(max(16*var(--u),env(safe-area-inset-bo
 .ahead{margin-top:calc(4*var(--u))}.ahead span{display:block;white-space:nowrap;font-size:calc(15.5*var(--u))}.ahead b,.mids p b{font-weight:900;font-stretch:120%;letter-spacing:-.03em;color:#e3f554}.ahead b{font-size:calc(30*var(--u));line-height:1.1}
 /* twenty dots, filled as far as you are ahead */
 .ahead u{display:block;height:calc(9*var(--u));margin-top:calc(7*var(--u));background:linear-gradient(90deg,#e3f554,#ff7655 40%,#b0a1ff 72%,#6bdedb) 0/calc(312*var(--u)) no-repeat,rgba(251,238,212,.2);-webkit-mask:radial-gradient(circle closest-side,#000 88%,transparent) 0/5% 100%;mask:radial-gradient(circle closest-side,#000 88%,transparent) 0/5% 100%;background-size:var(--p) 100%,auto}
-.sheet{position:absolute;inset:0;z-index:5;background:rgba(3,18,14,.72);display:flex;align-items:flex-end;cursor:default;animation:foot .25s both}.sheet>div{width:100%;background:#0c2019;border-radius:calc(28*var(--u)) calc(28*var(--u)) 0 0;padding:calc(20*var(--u)) calc(24*var(--u)) calc(max(16*var(--u),env(safe-area-inset-bottom)));animation:up .4s cubic-bezier(.2,.9,.3,1) both}@keyframes up{from{transform:translateY(100%)}}
-.pic{height:calc(250*var(--u));display:grid;place-items:center;margin-bottom:calc(16*var(--u))}.pic img{height:calc(250*var(--u));border-radius:calc(14*var(--u));box-shadow:0 0 0 1px rgba(251,238,212,.25)}.opt{display:grid;gap:calc(9*var(--u))}.opt .tx{color:#fbeed4;padding:calc(8*var(--u))}
 .mids p{text-wrap:balance}
 .dpc-toast{top:calc(64px + env(safe-area-inset-top))!important;bottom:auto!important}
 .lead p{font-weight:900;font-stretch:116%;letter-spacing:-.02em;font-size:calc(25*var(--u));line-height:1.15;color:#e3f554}
 .flat *{animation:none!important}
 button{white-space:nowrap}
 .line,.ends,.ahead{max-width:calc(312*var(--u))}
+.btns p .tx{display:inline;padding:0;font-size:inherit;line-height:inherit;background:none}
 </style>
 </head>
 <body>
@@ -285,7 +284,7 @@ let cur = spot(0, -.4, .3), aim = [...cur], kick = 0, last = 0, clock = 4;
 let words = [], clear = 0;
 function textAt(s, box){
   const b = box.getBoundingClientRect(), R = document.createRange();
-  return [...s.querySelectorAll('h1,p,.ahead span,.ahead u,.ends span,.lg-top span,.week i,.facts .r,.post text,.logo')].filter(x => !x.closest('.card,.plate,.btns,.log,.foot,.sheet') && !(x.matches('p') && x.closest('.mids'))).map(x => { if (x.matches('text,svg,u')) return x.getBoundingClientRect(); R.selectNodeContents(x); return R.getBoundingClientRect(); })
+  return [...s.querySelectorAll('h1,p,.ahead span,.ahead u,.ends span,.lg-top span,.week i,.facts .r,.post text,.logo')].filter(x => !x.closest('.card,.plate,.btns,.log,.foot') && !(x.matches('p') && x.closest('.mids'))).map(x => { if (x.matches('text,svg,u')) return x.getBoundingClientRect(); R.selectNodeContents(x); return R.getBoundingClientRect(); })
     .filter(q => q.width && q.height).map(q => [(q.left + q.width / 2 - b.left - b.width / 2) / b.width, (b.bottom - q.top - q.height / 2) / b.width, q.width / 2 / b.width, q.height / 2 / b.width]);
 }
 const remeasure = () => { const s = st.lastElementChild; if (s?.matches('section')) words = textAt(s, st); };
@@ -321,9 +320,7 @@ function sRating(){
 const sCard = (c, i) => [[spot(-.4, .74, .36), spot(.4, .26, .4), spot(0, .47, .6)][i], r(0, p(`${esc(W.name)}’s card ${W.cards.length > 1 ? `${i + 1} of ${W.cards.length}` : ''}`)) + `<div class="card c${i}"><div class="face">${icon(c.k)}</div><h2>${c.name}</h2><b>${c.say[0]}</b><span>${c.say[1]}</span></div>` + r(4, W.ahead[c.k] >= 20 ? p(`Ahead of <b>${W.ahead[c.k]}%</b> of players with 3+ matches.`) : p(c.say[2])), 'mids'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAYSAY = ['Brunch had to wait.', 'You skipped the Monday blues.', 'Tuesday. A true believer.', 'Midweek was match day.', 'You started the weekend early.', 'Friday plans? Court plans.', 'Sleeping in was never an option.'];
-const sDay = () => { const q = W.when; return [spot(.26, .13, .36), r(0, h1(`You lived on court on ${DAYS[q.day]}s.`, 42)) + r(1, p(`${pct(q.share)} of your days on court. ${DAYSAY[q.day]}`)) + r(2, `<div class="week">${[1, 2, 3, 4, 5, 6, 0].map(i => `<i style="--h:${q.n[i] / Math.max(...q.n)}" class="${i === q.day ? 'on' : ''}"><u></u>${DAYS[i][0]}</i>`).join('')}</div>`) + `<div class="end">${r(3, `Favourite court<b>${q.court}</b>${q.at <= W.total ? pl(q.at, 'match') : ''}`, 'plate')}</div>`, 'top']; };
-const sMate = () => [spot(-.24, .27, .21, { two: [.26, .4, .16] }), r(0, h1('Don’t look now, but your ideal partner is out there.', 38)) + r(2, p('They play at DPC. You may have met.')), 'top'];
-const sMate2 = () => { const q = W.mate, lo = Math.floor(q.r * 5) / 5; return [spot(-.2, .76, .22, { two: [.21, .74, .22] }), `<div class="end">${r(1, p('Your ideal partner'), 'lead')}${r(2, h1(BRINGS[q.tr] + '.', 38))}<div class="facts">${[['Level', `${lo.toFixed(1)} to ${(lo + .2).toFixed(1)}`], ['Home court', W.venue], ['Usually plays', !q.tm ? 'Americanos' : !q.am ? 'Tournaments' : 'A bit of both'], ['Tournaments together', 'None yet']].map((x, i) => r(3 + i * .5, `${x[0]}<b>${x[1]}</b>`)).join('')}</div>${r(5.5, p(`${YOU[q.mine]} ${THEY[q.tr]}`))}${r(6.5, p('We know who it is. We’re not telling.'), 'dim')}</div>`, '']; };
+const sDay = () => { const q = W.when; return [spot(.26, .13, .36), r(0, h1(`You lived on court on ${DAYS[q.day]}s.`, 42)) + r(1, p(`${pct(q.share)} of your days on court. ${DAYSAY[q.day]}`)) + r(2, `<div class="week">${[1, 2, 3, 4, 5, 6, 0].map(i => `<i style="--h:${q.n[i] / Math.max(...q.n)}" class="${i === q.day ? 'on' : ''}"><u></u>${DAYS[i][0]}</i>`).join('')}</div>`) + `<div class="end">${r(3, `Your level<b>${q.court}</b>${q.at <= W.total ? pl(q.at, 'match') : ''}`, 'plate')}</div>`, 'top']; };
 const sLeague = () => [spot(0, .565, .4, { green: 1 }), `<div class="lg-top"><img src="../img/crest.jpg" alt=""><span>Delhi Padel League<small>Season one, 2026</small></span></div><div class="mid">${r(1, `<img class="team" src="../league/crests/${W.dpl.crest}.png" alt="">`)}</div><div class="end">${r(2, h1(`${esc(W.dpl.team)} for life.`, W.dpl.team.length > 16 ? 34 : 42))}${r(3, p(`${W.dpl.w ? `Won ${W.dpl.w} of ${pl(W.dpl.mp, 'match')}` : pl(W.dpl.mp, 'match')}. ${esc(W.dpl.finish).replace(' · ', '. ')}.`))}${r(4, p('See you in season two.'))}</div>`, 'dpl'];
 function sName(){ const [def, path] = SHOTS[W.shot.shot]; return [spot(.14, -.02, .42), r(0, p('If you were a padel shot, you’d be the')) + r(2, h1(`${W.shot.first} ${W.shot.shot}.`, 52)) + `<svg class="line shot" viewBox="0 -190 360 200"><defs>${HEAT}</defs><path class="g" d="M8 0H352M180 0V-34"/><path d="${path}" pathLength="1" stroke="url(#heat)"/><circle class="fly" r="9" style="offset-path:path('${path}')"/></svg>` + r(4, p(def)) + r(5, p(`${W.shot.why[0]}<br>${W.shot.why[1]}`), 'dim'), 'top']; }
 // last screen is one SVG, so the saved picture is exactly what they see
@@ -336,7 +333,7 @@ function poster(){
     + c.map((q, i) => { const [a, b] = q.name.startsWith('The ') ? ['The', q.name.slice(4)] : [q.name.split(' ')[0], q.name.split(' ')[1]]; return `<g transform="translate(${x0 + i * (w + g)} 152)"><rect width="${w}" height="122" rx="16" fill="url(#k${i})"/><svg x="25" y="13" width="48" height="48" viewBox="0 0 100 100"><g fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${ICON[q.k].replaceAll('class="f"', `fill="${INK}"`)}</g></svg>${T(a, 49, 87, 13, INK, 'text-anchor="middle" data-max="84"')}${T(b, 49, 104, 13, INK, 'text-anchor="middle" data-max="84"')}</g>`; }).join('')
     + T(W.shot.first, 24, 334, 52, BALL, 'data-max="312"') + T(W.shot.shot, 24, 384, 52, BALL, 'data-max="312"') + T(line(), 24, 416, 16, WHT, 'class="s" data-max="312"');
 }
-const sShare = () => [END, `<svg class="post" viewBox="0 0 360 640"><g class="fadein">${poster()}</g></svg>`, 'last', `<div class="btns"><p>Send this to your doubles partner and see who got the better title.</p><div><button ${peek?.shared ? 'data-mine' : 'data-share'}="1">${peek?.shared ? 'See your year' : `${UP}Share my year`}</button><button data-again="1" class="gh">Again</button></div></div>`];
+const sShare = () => [END, `<svg class="post" viewBox="0 0 360 640"><g class="fadein">${poster()}</g></svg>`, 'last', `<div class="btns"><p>Send this to your doubles partner and see who got the better title.${LINK && !peek?.shared ? ' <button data-copy="1" class="tx">Copy link</button>' : ''}</p><div><button ${peek?.shared ? 'data-mine' : 'data-share'}="1">${peek?.shared ? 'See your year' : `${UP}Share my year`}</button><button data-again="1" class="gh">Again</button></div></div>`];
 
 const UP = '<svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg>';
 
@@ -369,11 +366,8 @@ st.addEventListener('click', e => {
   if (q('.log')) return;
   if (q('[data-act]')) return act();
   if (q('[data-out]')) { logout(); return login(); }
-  if (q('[data-shot]')) return sharePic();
-  if (q('[data-save]')) return sharePic(true);
   if (q('[data-copy]')) return copy();
-  if (q('[data-share]')) return openShare();
-  if (q('.sheet')) { if (!q('.sheet>div') || q('[data-close]')) st.querySelector('.sheet').remove(); return; }
+  if (q('[data-share]')) return sharePic();
   if (q('[data-mine]')) return location.href = '/wrapped/';
   if (q('[data-again]')) { guess = null; return show(0, -1); }
   if (q('[data-g]')) { guess = +q('[data-g]').dataset.g; return show(at); }
@@ -382,7 +376,7 @@ st.addEventListener('click', e => {
 addEventListener('keydown', e => { if (e.target.closest?.('input')) return; if (['ArrowRight', 'ArrowDown'].includes(e.key)) go(1); else if (['ArrowLeft', 'ArrowUp'].includes(e.key)) go(-1); });
 function start(w){
   W = w; guess = null;
-  SC = w.short ? [sCover, sLeague] : [sCover, sGuess, ...(w.tm ? [sTour] : []), ...(w.pod.length ? [sPodium] : w.best ? [sBest] : []), sRating, ...w.cards.map((c, i) => () => sCard(c, i)), ...(w.when ? [sDay] : []), ...(w.mate ? [sMate, sMate2] : []), ...(w.dpl ? [sLeague] : []), sName, sShare];
+  SC = w.short ? [sCover, sLeague] : [sCover, sGuess, ...(w.tm ? [sTour] : []), ...(w.pod.length ? [sPodium] : w.best ? [sBest] : []), sRating, ...w.cards.map((c, i) => () => sCard(c, i)), ...(w.when ? [sDay] : []), ...(w.dpl ? [sLeague] : []), sName, sShare];
   show(0);
 }
 document.fonts.addEventListener('loadingdone', () => fit(st)); // measure again if the font lands late
@@ -394,7 +388,7 @@ const b64 = async u => { const q = await fetch(u); if (!q.ok) throw new Error(`$
 const ready = () => SHOT ||= picture().catch(e => { SHOT = null; window.DPC?.report('Wrap: picture', e); throw e; });
 async function picture(){
   const view = [...aim], when = clock, box = document.createElement('div'), s = st.lastElementChild.cloneNode(true);
-  s.querySelectorAll('.bars,.btns,.foot,.sheet').forEach(x => x.remove()); s.querySelectorAll('[data-n]').forEach(x => x.textContent = x.dataset.n);
+  s.querySelectorAll('.bars,.btns,.foot').forEach(x => x.remove()); s.querySelectorAll('[data-n]').forEach(x => x.textContent = x.dataset.n);
   await Promise.all([...s.querySelectorAll('img')].map(async x => x.src = await b64(x.src)));
   css64 ||= document.querySelector('style').textContent.replace('url(archivo.woff2)', `url(${await b64('archivo.woff2')})`);
   const css = document.createElement('style'); css.textContent = css64 + '*,*::before{animation:none!important}.fly{offset-distance:100%}section{--u:3px!important}.logo{top:54px!important}';
@@ -414,22 +408,16 @@ const shareCode = async key => [...new Uint8Array(await crypto.subtle.digest('SH
 async function copy(){
   try { await navigator.clipboard.writeText(LINK); window.DPC?.toast('Link copied. Paste it anywhere.'); } catch (e) { prompt('Copy your link', LINK); }
 }
-// Share opens one small menu: the phone's own apps, copy link, save
-async function openShare(){
-  const s = st.lastElementChild; if (s.querySelector('.sheet')) return;
-  const d = document.createElement('div'), apps = navigator.share && matchMedia('(pointer:coarse)').matches; d.className = 'sheet';
-  d.innerHTML = `<div role="dialog" aria-label="Share"><div class="pic"></div><div class="opt">${apps ? '<button data-shot="1">Instagram or WhatsApp</button>' : ''}${LINK ? '<button data-copy="1" class="gh">Copy link</button>' : ''}<button data-save="1" class="gh">Save picture</button><button data-close="1" class="tx">Close</button></div></div>`; s.append(d);
-  try { const i = new Image(); i.alt = 'Your picture'; i.src = URL.createObjectURL(await ready()); d.querySelector('.pic').append(i); } catch (e) {}
-}
-async function sharePic(keep){
+// Share opens the phone's own share screen with the picture; browsers without one save it instead
+async function sharePic(){
   let f; try { f = await ready(); } catch (e) { return window.DPC?.toast('That picture didn’t load. Try once more.'); }
-  if (keep || !navigator.canShare?.({ files: [f] })) { save(f); return window.DPC?.toast('Picture saved. Post it to your story.'); }
-  try { await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'NotAllowedError') window.DPC?.toast('Your picture is ready. Tap Share again.'); else if (e.name !== 'AbortError') save(f); }
+  if (!navigator.canShare?.({ files: [f] })) { save(f); return window.DPC?.toast('Picture saved. Post it to your story.'); }
+  try { await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'NotAllowedError') window.DPC?.toast('Your picture is ready. Tap Share again.'); else if (!['AbortError', 'InvalidStateError'].includes(e.name)) save(f); }
 }
 function save(f){ const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 
 // ── load: only this player's row, by the key login gave this phone ──
-const ONLY = ['amaya', 'maheep', 'nik s']; // early look: leaderboard names that may open it; set to null to open it for everyone
+const ONLY = ['amaya']; // early look: leaderboard names that may open it; set to null to open it for everyone
 let act = () => {};
 function note(a, b, c, lines, label, f, out){ SC = [() => [LOW, r(0, h1(`${a} ${b} ${c}`, 44)) + r(1, p(lines.join(' '))) + r(2, `${label ? `<button data-act="1">${label}</button>` : ''}${out ? '<button data-out="1" class="tx">Log out</button>' : ''}`, 'pair'), 'top']]; act = f || (() => {}); show(0); }
 // Log in without leaving Wrapped: same players API and same saved session as /login/
