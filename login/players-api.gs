@@ -207,6 +207,14 @@ function visit(phone) {
   }
 }
 
+// Run by hand once: makes Google ask for every permission this script needs, then proves they work.
+function askPermission() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  UrlFetchApp.fetch('https://zruqzybdpniofxbcwuat.supabase.co', { muteHttpExceptions: true });
+  MailApp.getRemainingDailyQuota();
+  console.log('ALL GOOD. Now deploy a new version.');
+}
+
 // HELPERS
 function getSheet() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TAB);
