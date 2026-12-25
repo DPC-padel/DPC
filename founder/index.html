@@ -150,7 +150,7 @@ body.in-games .sb-sub{display:block;}
 .fgrid .fsd{grid-column:1/-1;font-size:.6rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);border-top:1px solid var(--line);padding-top:16px;margin:6px 0 12px;}
 select.inp{cursor:pointer;}
 .gmsg{font-size:.8rem;padding:10px 14px;border-radius:10px;margin-top:10px;}
-.gmsg.ok{background:var(--good-soft);color:var(--good);} .gmsg.err{background:var(--bad-soft);color:var(--bad);}
+.gmsg.ok{background:var(--good-soft);color:var(--good);} .gmsg.err{display:block;background:var(--bad-soft);color:var(--bad);}
 .badge.good{background:var(--good-soft);color:var(--good);} .badge.brand{background:var(--brand-soft);color:var(--brand);}
 .row .r .w{font-size:.66rem;font-weight:600;color:var(--brand);margin-top:2px;}
 .row .r .icon-btn{margin-top:8px;padding:6px 12px;}
@@ -214,6 +214,7 @@ select.inp{cursor:pointer;}
 .rtbl .inp.nm.warn{border-color:#d9a400;background:#fff8e1;}
 .rtbl .hint{font-size:.66rem;color:var(--muted2);padding:2px 2px 6px;}
 .rtbl .inp.tt{text-align:center;padding:0 4px;}
+.rtbl.fx th:nth-child(4),.rtbl.fx th:nth-child(5){width:44px;text-align:center;} .rtbl.fx td:nth-child(n+4){text-align:center;font-weight:600;} .rtbl.fx .inp.nm+.inp.nm,.rtbl.fx .hint+.inp.nm{margin-top:4px;}
 .tadd{display:grid;gap:6px;margin:6px 0 8px;padding:8px;border:1px solid var(--line);border-radius:10px;}
 .xwrap{overflow-x:auto;margin-top:8px;} .xgrid{border-collapse:collapse;font-size:.78rem;white-space:nowrap;}
 .xgrid th{font-size:.56rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted2);text-align:right;padding:6px 8px;}
@@ -225,7 +226,7 @@ select.inp{cursor:pointer;}
 .rfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap;}
 .rfoot .cta{width:auto;padding:0 26px;}
 .rnote{font-size:.76rem;color:var(--muted2);}
-@media (max-width:600px){ .up2{grid-template-columns:1fr;} .rtbl .inp{font-size:.78rem;padding:0 6px;} }
+@media (max-width:600px){ .rtbl.fx tr{display:grid;grid-template-columns:24px minmax(0,1fr) 40px 44px;align-items:center;margin-bottom:10px;} .rtbl.fx th:nth-child(3){display:none;} .rtbl.fx td:nth-child(3){grid-area:2/2;} .up2{grid-template-columns:1fr;} .rtbl .inp{font-size:.78rem;padding:0 6px;} }
 
 /* collaterals */
 .col-group{margin-bottom:26px;}
@@ -438,14 +439,14 @@ select.inp{cursor:pointer;}
          <div class="sub">Add an Americano from a photo of the board or a sheet. Nothing is saved until you check it.</div></div></div>
        <div class="gcard">
          <h2>Add Americano result</h2>
-         <div class="gs">One line per player — name, round scores, total (optional).</div>
+         <div class="gs">One line per player: name, round scores, total (optional). Fixed teams: one line per team, like Vikram &amp; Vinayak 5-6 6-5 0-6.</div>
          <div class="up2 up3">
            <label class="upbox"><input type="file" id="rPhoto" accept="image/*"/>📷 Upload photo<small id="rPhotoNote">Reads the board for you</small></label>
            <label class="upbox"><input type="file" id="rSheet" accept=".csv,.xlsx,.xls"/>📄 Upload sheet<small>.csv or .xlsx</small></label>
-           <button type="button" class="upbox" id="rPasteBtn">📋 Paste text<small>e.g. Saatvik 15 16 13 … = 90</small></button>
+           <button type="button" class="upbox" id="rPasteBtn">📋 Paste text<small>Players or fixed teams</small></button>
          </div>
          <div id="rPasteBox" style="display:none;margin-bottom:18px">
-           <textarea class="inp" id="rPaste" rows="8" style="height:auto;padding:12px 14px;font-size:.88rem;line-height:1.5" placeholder="Saatvik 15 16 13 11 14 10 11 = 90&#10;Adibir 15 14 12 11 10 13 13 = 88"></textarea>
+           <textarea class="inp" id="rPaste" rows="8" style="height:auto;padding:12px 14px;font-size:.88rem;line-height:1.5" placeholder="Saatvik 15 16 13 11 14 10 11 = 90&#10;Adibir 15 14 12 11 10 13 13 = 88&#10;&#10;or fixed teams:&#10;Vikram &amp; Vinayak 5-6 6-5 0-6&#10;Amaya &amp; Shivaye 6-5 2-6 6-1"></textarea>
            <button type="button" class="cta" id="rPasteRead" style="width:auto;padding:0 26px;margin-top:10px">Read</button>
          </div>
          <div class="fgrid">
@@ -1350,6 +1351,63 @@ function renderResults(){
   $("rClear").onclick = () => { R_ROWS = []; renderResults(); };
   $("rSave").onclick = saveResults;
 }
+// Fixed teams: "Vikram & Vinayak 5-6 6-5 0-6", one line per team. Rank = sets won, then game difference.
+let R_TEAMS = [];
+const isTeams = text => /\d\s*[-–]\s*\d/.test(text);
+const readSets = s => [...s.matchAll(/(\d+)\s*[-–]\s*(\d+)/g)].map(m => [+m[1], +m[2]]);
+function readTeams(text){
+  const teams = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const at = l.search(/[(\s]*\d+\s*[-–]\s*\d/), names = (at < 0 ? l : l.slice(0, at)).split(/\s*(?:&|\+|\/|,|\band\b)\s*/i).map(n => n.trim()).filter(Boolean);
+    if (names.length !== 2 || at < 0) throw new Error(`Couldn't read "${l}". Write it like: Vikram & Vinayak 5-6 6-5 0-6`);
+    return { raw: names, names: names.map(n => { const c = candidates(n); return c.length === 1 ? c[0].name : n; }), sets: readSets(l.slice(at)) };
+  });
+  // Two people matched to one player ("Aditya" and "Aditya Advani"): keep the one written in full.
+  const all = teams.flatMap(t => t.names);
+  teams.forEach(t => t.names = t.names.map((n, j) => all.filter(x => x === n).length > 1 && norm(t.raw[j]) !== norm(n) ? t.raw[j] : n));
+  return teams;
+}
+function rankTeams(teams){
+  teams.forEach(t => { t.won = t.sets.filter(([a,b]) => a > b).length; t.pf = t.sets.reduce((n,x)=>n+x[0],0); t.pa = t.sets.reduce((n,x)=>n+x[1],0); t.diff = t.pf - t.pa; });
+  const k = t => t.won * 1000 + t.diff, sorted = [...new Set(teams.map(k))].sort((a,b)=>b-a);
+  teams.forEach(t => t.rank = sorted.indexOf(k(t)) + 1);
+  return teams.sort((a,b) => a.rank - b.rank);
+}
+// Every 6-5 needs a 5-6 on another team's line.
+function setsMismatch(teams){
+  const n = {}; teams.forEach(t => t.sets.forEach(([a,b]) => { if (a !== b) { const k = Math.max(a,b)+"-"+Math.min(a,b); n[k] = (n[k]||0) + (a > b ? 1 : -1); } }));
+  return Object.keys(n).filter(k => n[k]);
+}
+function renderTeams(){
+  if (!R_TEAMS.length){ $("rTable").innerHTML = ""; return; }
+  rankTeams(R_TEAMS);
+  const off = setsMismatch(R_TEAMS); let warn = 0;
+  $("rTable").innerHTML = `<table class="rtbl fx"><thead><tr><th>#</th><th>Team</th><th>Sets</th><th>Won</th><th>+/−</th></tr></thead><tbody>${
+    R_TEAMS.map((t, i) => `<tr><td class="rk">${t.rank}</td><td>${t.names.map((n, j) => {
+      const w = !(R_PLAYERS||[]).some(p => p.name === n), c = w ? candidates(n) : []; if (w) warn++;
+      const hint = !w ? "" : c.length > 1 ? "Pick one: " + c.slice(0,4).map(x=>esc(x.name)).join(" · ") : c.length ? "Did you mean " + esc(c[0].name) + "?" : "Not in player list — will be added as a new name";
+      return `<input class="inp nm ${w?"warn":""}" list="rNames" data-i="${i}" data-j="${j}" value="${esc(n)}"/>${hint?`<div class="hint">${hint}</div>`:""}`; }).join("")}</td>
+      <td><input class="inp sc" data-i="${i}" value="${t.sets.map(x=>x.join("-")).join(" ")}"/></td><td>${t.won}</td><td>${t.diff>0?"+":""}${t.diff}</td></tr>`).join("")}</tbody></table>
+    <datalist id="rNames">${(R_PLAYERS||[]).map(p=>`<option value="${esc(p.name)}">`).join("")}</datalist>
+    <div class="rfoot"><span class="rnote">${R_TEAMS.length} teams · rank from sets won, then game difference${off.length ? ` · <b style="color:var(--bad)">${off.join(", ")} doesn't match the other team's score</b>` : ""}${warn ? ` · <b style="color:#a07800">${warn} name${warn>1?"s":""} to check</b>` : ""}</span>
+    <span><button class="icon-btn" id="rClear">Clear</button> <button class="cta" id="rSave">Save ${R_TEAMS.length*2} results</button></span></div>`;
+  $("rTable").querySelectorAll("input[data-i]").forEach(el => el.addEventListener("change", () => {
+    const t = R_TEAMS[el.dataset.i];
+    if (el.dataset.j) t.names[el.dataset.j] = el.value.trim(); else t.sets = readSets(el.value);
+    renderTeams();
+  }));
+  $("rClear").onclick = () => { R_TEAMS = []; renderTeams(); };
+  $("rSave").onclick = saveTeams;
+}
+function saveTeams(){
+  const names = R_TEAMS.flatMap(t => t.names.map(n => n.toLowerCase()));
+  if (names.some(n => !n)) return gMsg("rMsg", false, "Every team needs two players.");
+  if (new Set(names).size !== names.length) return gMsg("rMsg", false, "The same player is in twice. Check the names.");
+  if (R_TEAMS.some(t => !t.sets.length || t.sets.length !== R_TEAMS[0].sets.length)) return gMsg("rMsg", false, "Every team needs the same number of sets.");
+  if (setsMismatch(R_TEAMS).length && !confirm("Some scores don't match the other team's. Save anyway?")) return;
+  return saveAmericano(R_TEAMS.flatMap(t => t.names.map((n, j) => ({ player_name: n, partner: t.names[1-j],
+    scores: t.sets.map(x => x[0]).join(","), points_for: t.pf, points_against: t.pa, rank: String(t.rank),
+    notes: "Fixed teams: " + t.sets.map(x => x.join("-")).join(" ") }))));
+}
 async function ensurePlayers(){ if (!R_PLAYERS) R_PLAYERS = await sbRpc("admin_players", {}); }
 async function readSheet(file){
   let rows;
@@ -1395,34 +1453,37 @@ function readText(text){
 }
 $("rPasteBtn").addEventListener("click", () => { const b = $("rPasteBox"); b.style.display = b.style.display === "none" ? "block" : "none"; if (b.style.display === "block") $("rPaste").focus(); });
 $("rPasteRead").addEventListener("click", async () => {
-  try { await ensurePlayers(); R_ROWS = readText($("rPaste").value); $("rMsg").innerHTML = R_ROWS.length ? "" : `<div class="gmsg err">No players found — one line per player: name, then scores.</div>`; renderResults(); }
+  try { await ensurePlayers(); R_ROWS = []; R_TEAMS = []; renderResults();
+    if (isTeams($("rPaste").value)) { R_TEAMS = readTeams($("rPaste").value); $("rMsg").innerHTML = ""; return renderTeams(); }
+    R_ROWS = readText($("rPaste").value); $("rMsg").innerHTML = R_ROWS.length ? "" : `<div class="gmsg err">No players found — one line per player: name, then scores.</div>`; renderResults(); }
   catch (e) { gMsg("rMsg", false, e.message); }
 });
 async function onUpload(input, reader, label){
   const f = input.files[0]; input.value = ""; if (!f) return;
   gMsg("rMsg", true, label);
-  try { await ensurePlayers(); R_ROWS = await reader(f); $("rMsg").innerHTML = R_ROWS.length ? "" : `<div class="gmsg err">No players found in that file.</div>`; renderResults(); }
+  try { await ensurePlayers(); R_TEAMS = []; R_ROWS = await reader(f); $("rMsg").innerHTML = R_ROWS.length ? "" : `<div class="gmsg err">No players found in that file.</div>`; renderResults(); }
   catch (e) { gMsg("rMsg", false, e.message); }
 }
 $("rPhoto").addEventListener("change", e => onUpload(e.target, readPhoto, "Reading the photo… (10–30 seconds)"));
 $("rSheet").addEventListener("change", e => onUpload(e.target, readSheet, "Reading the sheet…"));
-async function saveResults(){
-  const btn = $("rSave"), venue = $("rVenue").value, date = $("rDate").value;
-  if (!date) return gMsg("rMsg", false, "Pick the date first.");
+function saveResults(){
   if (R_ROWS.some(r => !r.name)) return gMsg("rMsg", false, "Every row needs a player.");
   if (R_ROWS.some(r => Number(r.total) !== r.rounds.reduce((a,b)=>a+b,0)) && !confirm("Some rows don't add up. Save anyway?")) return;
+  const sorted = [...new Set(R_ROWS.map(r => Number(r.total)))].sort((a,b)=>b-a);
+  return saveAmericano(R_ROWS.map(r => ({ player_name: r.name, scores: r.rounds.join(","), points_for: Number(r.total), rank: String(sorted.indexOf(Number(r.total)) + 1) })));
+}
+async function saveAmericano(rows){
+  const btn = $("rSave"), venue = $("rVenue").value, date = $("rDate").value;
+  if (!date) return gMsg("rMsg", false, "Pick the date first.");
   btn.disabled = true; btn.textContent = "Saving…";
   try {
     const mid = await sbRpc("admin_next_match_id", { v: venue, t: "Americano" });
-    const sorted = [...new Set(R_ROWS.map(r => Number(r.total)))].sort((a,b)=>b-a);
-    const n = await sbRpc("admin_add_matches", { rows: R_ROWS.map(r => ({
-      match_id: mid, venue, date, type: "Americano", player_name: r.name,
-      phone: (R_PLAYERS.find(p => p.name === r.name) || {}).phone || "",
-      scores: r.rounds.join(","), points_for: Number(r.total), rank: String(sorted.indexOf(Number(r.total)) + 1) })) });
-    const fresh = R_ROWS.filter(r => !R_PLAYERS.some(p => p.name.toLowerCase() === r.name.toLowerCase())).length;
+    const n = await sbRpc("admin_add_matches", { rows: rows.map(r => ({ match_id: mid, venue, date, type: "Americano",
+      phone: (R_PLAYERS.find(p => p.name === r.player_name) || {}).phone || "", ...r })) });
+    const fresh = rows.filter(r => !R_PLAYERS.some(p => p.name.toLowerCase() === r.player_name.toLowerCase())).length;
     gMsg("rMsg", true, `Saved ${mid} · ${n} players. The sheet and leaderboard update in about a minute.`);
     if (fresh) { $("rMsg").firstChild.insertAdjacentHTML("beforeend", ` <a href="#" data-v="players" style="color:inherit;font-weight:700">Add ${fresh} new player${fresh>1?"s":""} →</a>`); P_LIST = null; bindViews($("rMsg")); }
-    R_ROWS = []; renderResults(); loadRecent();
+    R_ROWS = []; R_TEAMS = []; renderResults(); loadRecent();
     fetch(`${CONFIG.RATINGS_API}?action=sync`).catch(() => {});
   } catch (e) { window.DPC?.report("Founder: save results", e); gMsg("rMsg", false, e.message); btn.disabled = false; btn.textContent = "Save"; }
 }
