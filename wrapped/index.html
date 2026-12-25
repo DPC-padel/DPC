@@ -330,7 +330,7 @@ async function sharePic(){
 function save(){ const a = document.createElement('a'); a.href = URL.createObjectURL(IMG); a.download = IMG.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 
 // ── load: only this player's row, by the key login gave this phone ──
-const ONLY = ['amaya']; // early look: leaderboard names that may open it; set to null to open it for everyone
+const ONLY = ['amaya', 'maheep', 'nik s']; // early look: leaderboard names that may open it; set to null to open it for everyone
 let act = () => {};
 function note(a, b, c, line, label, f, out){ SC = [() => cover(a, b, c, sm(line[0], 24, 540) + sm(line[1] || '', 24, 561) + (label ? `<g class="gl" data-act="1" role="button" tabindex="0"><rect x="24" y="576" width="${out ? 88 : 132}" height="46" rx="23" fill="${INK}"/>${sm(label, out ? 68 : 90, 605, WHT, 'text-anchor="middle"', 17)}</g>` : '') + (out ? `<g class="gl" data-out="1" role="button" tabindex="0"><rect x="114" y="576" width="74" height="46" fill="transparent"/>${sm('Log out', 122, 605, INK, 'text-decoration="underline"', 16)}</g>` : ''))]; act = f || (() => {}); st.replaceChildren(); show(0); }
 // Log in without leaving Wrapped: same players API and same saved session as /login/
