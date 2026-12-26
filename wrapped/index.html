@@ -70,6 +70,9 @@ section:not(.one) .pg{padding-bottom:calc(max(16*var(--u),env(safe-area-inset-bo
 button{white-space:nowrap}
 .line,.ends,.ahead{max-width:calc(312*var(--u))}
 .btns p .tx{display:inline;padding:0;font-size:inherit;line-height:inherit;background:none}
+
+/* sound on or off, level with the logo; the tap area is bigger than the icon */
+.snd{position:absolute;z-index:3;top:calc(max(14*var(--u),env(safe-area-inset-top)) - 10*var(--u));right:calc(13*var(--u));width:calc(44*var(--u));height:calc(44*var(--u));padding:calc(11*var(--u));background:none;color:#fbeed4}.snd svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.snd path:first-child{fill:currentColor}.out .snd,.outb .snd{visibility:hidden}
 </style>
 </head>
 <body>
@@ -301,23 +304,24 @@ requestAnimationFrame(frame);
 let W = null, SC = [], at = -1, guess = null;
 const LOW = spot(.1, .17, .47), TOP = spot(0, .65, .43), HIGH = spot(.1, .785, .25, { racket: 1, tilt: -1.2 }), NET = spot(0, .65, .43), END = spot(.02, .03, .5);
 const h1 = (s, z = 40) => `<h1 style="--z:${z}">${s}</h1>`, p = s => `<p>${s}</p>`;
-// How far ahead of everyone else, after a stat. Under 20% it stays quiet.
-const ahead = (k, x, who = 'DPC players') => x >= 20 ? r(k, `<span>Ahead of <b>${x}%</b> of ${who}.</span><u style="--p:${x}%"></u>`, 'ahead') : '';
+// How far ahead of everyone else: on one screen only, the player's strongest, and only from 50% up.
+const strongest = () => ['played', ...(W.won ? ['won'] : []), W.pod.length ? 'final' : 'day', 'rating'].reduce((a, b) => W.ahead[b] > W.ahead[a] ? b : a);
+const ahead = (k, key, who = 'DPC players') => key === strongest() && W.ahead[key] >= 50 ? r(k, `<span>Ahead of <b>${W.ahead[key]}%</b> ${who}.</span><u style="--p:${W.ahead[key]}%"></u>`, 'ahead') : '';
 const sCover = () => [LOW, r(0, h1(`${esc(W.name)}, your 2026 on court.`, 56)) + r(2, p('Tap to start.')), 'top'];
 const options = t => [[t, t + 2 + Math.round(t * .4), t * 2 + 4], [Math.max(1, Math.round(t * .55)), t, Math.round(t * 1.5) + 2], [Math.round(t * .3), Math.round(t * .65), t]][t < 5 ? t % 2 && t > 2 ? 1 : 0 : t % 3];
 const sGuess = () => guess === null ? [spot(.1, .435, .235, { racket: 1, tilt: .6 }), r(0, h1('How many matches did you play this year?', 34)) + r(1, p('Take a guess.')) + `<div class="end opts">${options(W.total).map((v, i) => r(2 + i, `<button data-g="${v}">${v}</button>`)).join('')}</div>`, 'top']
-  : [TOP, `<div class="mid">${r(0, `<b class="huge" data-n="${W.total}">${W.total}</b>`)}</div>` + `<div class="end">${r(1, h1(W.total === 1 ? 'match.' : 'matches.', 36))}${r(2, p((guess === W.total ? 'Spot on. ' : guess ? `You said ${guess}. ` : '') + (W.cards.some(c => c.k === 'regular') ? 'Your elbow remembers every one.' : W.ahead.played >= 20 ? '' : 'Everyone starts somewhere.')))}${ahead(5, W.ahead.played)}</div>`, ''];
-const sTour = () => [HIGH, `<div class="end">${r(0, p('In DPC tournaments'), 'lead')}${r(1, h1(W.won ? `You won ${W.won} of your ${pl(W.tm, 'match')}.` : `You played ${pl(W.tm, 'match')}.`, 40))}<div class="dots" style="--k:${W.tm > 16 ? 14 : 24}">${Array.from({ length: Math.min(W.tm, 40) }, (_, i) => `<i class="${i < W.won ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>${r(4, p(!W.won ? 'The first win is on its way.' : W.won === W.tm ? 'Not one got away.' : W.tm - W.won === 1 ? 'One got away. We don’t talk about it.' : `${W.tm - W.won} got away. We don’t talk about them.`))}${W.won ? ahead(7, W.ahead.won, 'tournament players') : ''}</div>`, ''];
-const sPodium = () => { const w = W.wins; return [NET, `<div class="onball">${r(1, `<b class="huge">${w || 2}</b>`)}</div><div class="end">${r(0, h1(w ? 'Champion.' : 'So close.', 54))}${r(1, p(w ? w === 1 ? 'You won a DPC tournament.' : `You won ${w} DPC tournaments.` : 'You finished 2nd in a DPC tournament.'))}${ahead(3, W.ahead.final)}</div>`, '']; };
+  : [TOP, `<div class="mid">${r(0, `<b class="huge" data-n="${W.total}">${W.total}</b>`)}</div>` + `<div class="end">${r(1, h1(W.total === 1 ? 'match.' : 'matches.', 36))}${r(2, p((guess === W.total ? 'Spot on. ' : guess ? `You said ${guess}. ` : '') + (W.cards.some(c => c.k === 'regular') ? 'Your elbow remembers every one.' : W.ahead.played >= 50 ? '' : 'Everyone starts somewhere.')))}${ahead(5, 'played')}</div>`, ''];
+const sTour = () => [HIGH, `<div class="end">${r(0, p('In DPC tournaments'), 'lead')}${r(1, h1(W.won ? `You won ${W.won} of your ${pl(W.tm, 'match')}.` : `You played ${pl(W.tm, 'match')}.`, 40))}<div class="dots" style="--k:${W.tm > 16 ? 14 : 24}">${Array.from({ length: Math.min(W.tm, 40) }, (_, i) => `<i class="${i < W.won ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>${r(4, p(!W.won ? 'The first win is on its way.' : W.won === W.tm ? 'Not one got away.' : W.tm - W.won === 1 ? 'One got away. We don’t talk about it.' : `${W.tm - W.won} got away. We don’t talk about them.`))}${ahead(7, 'won', 'tournament players')}</div>`, ''];
+const sPodium = () => { const w = W.wins; return [NET, `<div class="onball">${r(1, `<b class="huge">${w || 2}</b>`)}</div><div class="end">${r(0, h1(w ? 'Champion.' : 'So close.', 54))}${r(1, p(w ? w === 1 ? 'You won a DPC tournament.' : `You won ${w} DPC tournaments.` : 'You finished 2nd in a DPC tournament.'))}${ahead(3, 'final')}</div>`, '']; };
 // No final? Then your best americano gets the moment instead.
-const sBest = () => { const b = W.best; return [NET, `<div class="onball">${r(1, `<b class="huge">${b.rank}</b>`)}</div><div class="end">${r(0, p('Your best day'), 'lead')}${r(1, h1(`${ord(b.rank)} of ${b.of} players.`, 46))}${r(2, p(`Americano, ${short(b.date)}.`))}${r(3, p(b.rank <= 3 ? 'Podium. Tell everyone, twice.' : 'Next year, the podium.'))}${ahead(5, W.ahead.day, 'the players that day')}</div>`, '']; };
+const sBest = () => { const b = W.best; return [NET, `<div class="onball">${r(1, `<b class="huge">${b.rank}</b>`)}</div><div class="end">${r(0, p('Your best day'), 'lead')}${r(1, h1(`${ord(b.rank)} of ${b.of} players.`, 46))}${r(2, p(`Americano, ${short(b.date)}.`))}${r(3, p(b.rank <= 3 ? 'Podium. Tell everyone, twice.' : 'Next year, the podium.'))}${ahead(5, 'day', 'players that day')}</div>`, '']; };
 const months = () => { const o = {}, c0 = W.curve.p[0]; W.curve.p.forEach(q => o[q.m] = q.r); return Object.entries(o).map(([m, r]) => ({ m: +m, r })).sort((a, b) => a.m - b.m).flatMap((q, i) => !i && Math.abs(q.r - c0.r) > .005 ? [{ m: q.m, r: c0.r }, q] : [q]); };
 function sRating(){
   const m = months(), v = m.map(q => q.r), lo = Math.min(...v), hi = Math.max(.12, Math.max(...v) - lo), P = m.map((q, i) => [m.length < 2 ? 156 : 10 + i * 292 / (m.length - 1), 130 - (m.length < 2 ? .5 : (q.r - lo) / hi) * 100]);
   const c = `M${P[0]}` + P.slice(1).map((q, i) => { const x = (P[i][0] + q[0]) / 2; return `C${x} ${P[i][1]} ${x} ${q[1]} ${q}`; }).join(''), z = P.at(-1);
   return [spot(.06, -.13, .44), r(0, p('Your rating'), 'lead') + r(1, `<b class="huge" style="--z:104">${W.rating.toFixed(2)}</b>`) + `<svg class="line" viewBox="0 0 312 160"><defs>${HEAT}</defs>${P.length > 1 ? `<path d="${c}" pathLength="1" stroke="url(#heat)"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="5"/>` : ''}<circle class="tip" cx="${z[0]}" cy="${z[1]}" r="8"/></svg>`
-    + (m.length > 1 ? `<div class="ends"><span>${fix(v[0])}<small>${MONTHS[m[0].m]}</small></span><span>${fix(v.at(-1))}<small>${MONTHS[m.at(-1).m]}</small></span></div>` : '') + r(4, p(m.length < 2 ? 'Your first DPC rating. Remember this number.' : W.gain < -.02 ? 'The rating dipped. The year didn’t.' : W.curve.jumps.length ? `Best ${W.curve.jumps.length > 1 ? 'months' : 'month'}: ${W.curve.jumps.map(x => x[0].toUpperCase() + x.slice(1)).join(' and ')}.` : 'Slow and steady. It still counts.')) + ahead(8, W.ahead.rating), 'top']; }
-const sCard = (c, i) => [[spot(-.4, .74, .36), spot(.4, .26, .4), spot(0, .47, .6)][i], r(0, p(`${esc(W.name)}’s card ${W.cards.length > 1 ? `${i + 1} of ${W.cards.length}` : ''}`)) + `<div class="card c${i}"><div class="face">${icon(c.k)}</div><h2>${c.name}</h2><b>${c.say[0]}</b><span>${c.say[1]}</span></div>` + r(4, W.ahead[c.k] >= 20 ? p(`Ahead of <b>${W.ahead[c.k]}%</b> of players with 3+ matches.`) : p(c.say[2])), 'mids'];
+    + (m.length > 1 ? `<div class="ends"><span>${fix(v[0])}<small>${MONTHS[m[0].m]}</small></span><span>${fix(v.at(-1))}<small>${MONTHS[m.at(-1).m]}</small></span></div>` : '') + r(4, p(m.length < 2 ? 'Your first DPC rating. Remember this number.' : W.gain < -.02 ? 'The rating dipped. The year didn’t.' : W.curve.jumps.length ? `Best ${W.curve.jumps.length > 1 ? 'months' : 'month'}: ${W.curve.jumps.map(x => x[0].toUpperCase() + x.slice(1)).join(' and ')}.` : 'Slow and steady. It still counts.')) + ahead(8, 'rating'), 'top']; }
+const sCard = (c, i) => [[spot(-.4, .74, .36), spot(.4, .26, .4), spot(0, .47, .6)][i], r(0, p(`${esc(W.name)}’s card ${W.cards.length > 1 ? `${i + 1} of ${W.cards.length}` : ''}`)) + `<div class="card c${i}"><div class="face">${icon(c.k)}</div><h2>${c.name}</h2><b>${c.say[0]}</b><span>${c.say[1]}</span></div>` + r(4, p(c.say[2])), 'mids'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAYSAY = ['Brunch had to wait.', 'You skipped the Monday blues.', 'Tuesday. A true believer.', 'Midweek was match day.', 'You started the weekend early.', 'Friday plans? Court plans.', 'Sleeping in was never an option.'];
 const sDay = () => { const q = W.when; return [spot(.26, .13, .36), r(0, h1(`You lived on court on ${DAYS[q.day]}s.`, 42)) + r(1, p(`${pct(q.share)} of your days on court. ${DAYSAY[q.day]}`)) + r(2, `<div class="week">${[1, 2, 3, 4, 5, 6, 0].map(i => `<i style="--h:${q.n[i] / Math.max(...q.n)}" class="${i === q.day ? 'on' : ''}"><u></u>${DAYS[i][0]}</i>`).join('')}</div>`) + `<div class="end">${r(3, `Your level<b>${q.court}</b>${q.at <= W.total ? pl(q.at, 'match') : ''}`, 'plate')}</div>`, 'top']; };
@@ -344,14 +348,32 @@ function show(i, dir = 1){
   if (i < 0 || i >= SC.length) return;
   const [ball, h, cls, foot] = SC[i](), s = document.createElement('section'), was = [...st.querySelectorAll('section')];
   aim = ball; kick = 1.5; s.className = `${cls} ${dir < 0 ? 'back' : ''}`;
-  s.innerHTML = `<svg class="logo" viewBox="25 9 150 24" aria-hidden="true">${mark(WHT)}</svg>${bars(i)}<div class="pg">${h}</div>${foot || (SC.length > 1 ? `<div class="foot"><button data-share="1">${UP}Share</button></div>` : '')}`; s.classList.toggle('one', SC.length < 2);
+  s.innerHTML = `<svg class="logo" viewBox="25 9 150 24" aria-hidden="true">${mark(WHT)}</svg>${SC.length > 1 ? SND() : ''}${bars(i)}<div class="pg">${h}</div>${foot || (SC.length > 1 ? `<div class="foot"><button data-share="1">${UP}Share</button></div>` : '')}`; s.classList.toggle('one', SC.length < 2);
   was.forEach(o => { o.classList.add(dir < 0 ? 'outb' : 'out'); setTimeout(() => o.remove(), 420); });
   st.append(s); fit(s); at = i;
   s.classList.add('flat'); words = textAt(s, st); s.classList.remove('flat'); clear = 0; clearTimeout(settle); settle = setTimeout(remeasure, 1800); // again once fonts and motion have settled
   SHOT = null; clearTimeout(soon); if (SC.length > 1) soon = setTimeout(() => ready(), 1900);
   s.querySelectorAll('[data-n]').forEach(q => { const to = +q.dataset.n, t0 = performance.now(), ms = Math.min(1600, to * 70 + 100); (function f(t){ const k = Math.min(1, Math.max(0, (t - t0 - 350) / ms)); q.textContent = Math.round(to * k); if (k < 1) requestAnimationFrame(f); })(t0); setTimeout(() => q.textContent = to, ms + 500); });
 }
+// ── music: our own loops, made for this. Phones allow sound only after a tap, so it starts with the first one ──
+const LOOP = 32; // seconds in beat-4.m4a (Sunday Social), which carries half a second extra at both ends
+let AC = null, mute = false;
+const hush = () => AC && (mute || document.hidden ? AC.suspend() : AC.resume()).catch(() => {});
+async function music(){
+  if (AC) return AC.state === 'running' || hush();
+  AC = new (window.AudioContext || window.webkitAudioContext)(); hush();
+  try {
+    const q = await fetch('beat-4.m4a'); if (!q.ok) throw new Error(`beat ${q.status}`);
+    const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = await AC.decodeAudioData(await q.arrayBuffer());
+    src.loop = true; src.loopStart = .25; src.loopEnd = .25 + LOOP; g.gain.setValueAtTime(0, AC.currentTime); g.gain.linearRampToValueAtTime(.7, AC.currentTime + 1.5);
+    src.connect(g).connect(AC.destination); src.start(0, .25);
+  } catch (e) { window.DPC?.report('Wrap: music', e); }
+}
+document.addEventListener('visibilitychange', hush);
+const SND = () => `<button class="snd" data-snd="1" aria-label="${mute ? 'Turn music on' : 'Turn music off'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="${mute ? 'M17 9.5l5 5M22 9.5l-5 5' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'}"/></svg></button>`;
+
 function go(dir){
+  if (SC.length > 1) music();
   if (SC[at] === sGuess && guess === null && dir > 0) { guess = 0; return show(at); }
   if (dir < 0 && SC[at] === sGuess && guess !== null) { guess = null; return show(at, -1); }
   show(at + dir, dir);
@@ -366,6 +388,7 @@ st.addEventListener('click', e => {
   if (q('.log')) return;
   if (q('[data-act]')) return act();
   if (q('[data-out]')) { logout(); return login(); }
+  if (q('[data-snd]')) { mute = !mute; if (AC) hush(); q('[data-snd]').outerHTML = SND(); return; }
   if (q('[data-copy]')) return copy();
   if (q('[data-share]')) return sharePic();
   if (q('[data-mine]')) return location.href = '/wrapped/';
@@ -388,7 +411,7 @@ const b64 = async u => { const q = await fetch(u); if (!q.ok) throw new Error(`$
 const ready = () => SHOT ||= picture().catch(e => { SHOT = null; window.DPC?.report('Wrap: picture', e); throw e; });
 async function picture(){
   const view = [...aim], when = clock, box = document.createElement('div'), s = st.lastElementChild.cloneNode(true);
-  s.querySelectorAll('.bars,.btns,.foot').forEach(x => x.remove()); s.querySelectorAll('[data-n]').forEach(x => x.textContent = x.dataset.n);
+  s.querySelectorAll('.bars,.btns,.foot,.snd').forEach(x => x.remove()); s.querySelectorAll('[data-n]').forEach(x => x.textContent = x.dataset.n);
   await Promise.all([...s.querySelectorAll('img')].map(async x => x.src = await b64(x.src)));
   css64 ||= document.querySelector('style').textContent.replace('url(archivo.woff2)', `url(${await b64('archivo.woff2')})`);
   const css = document.createElement('style'); css.textContent = css64 + '*,*::before{animation:none!important}.fly{offset-distance:100%}section{--u:3px!important}.logo{top:54px!important}';
