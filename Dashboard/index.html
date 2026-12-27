@@ -374,13 +374,15 @@ body{
   .quick-stats{grid-column:1;grid-row:3;margin:0;padding:0}
   #perfSection{grid-column:2;grid-row:2/4;padding:0;margin:0}
   #perfSection .chart-wrap{height:340px}
-  #matchSection{grid-column:1/-1;grid-row:4;padding:0;margin:0}
+  .app .wrap-ban{grid-column:1/-1;grid-row:4;margin:0}
+  .app>a[href='/play/']{grid-column:1/-1;grid-row:5;margin:0!important}
+  #matchSection{grid-column:1/-1;grid-row:6;padding:0;margin:0}
   #matchSection .match-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .signout-btn{display:none}
   .app>div[style*="height:80px"]{display:none}
 }
 </style>
-<link rel="stylesheet" href="../tokens.css?v=3">
+<link rel="stylesheet" href="../tokens.css?v=4">
 <link rel="stylesheet" href="../motion.css?v=1">
 <script src="../motion.js?v=1"></script>
 </head>
@@ -489,6 +491,10 @@ body{
     <div class="q-stat-delta up" id="pointsTrend"></div>
   </div>
 </div>
+
+<!-- DPC Wrap: opens straight into this player's year, they are already logged in -->
+<a href="/wrapped/" class="wrap-ban tap animate-fade-up-d2"><canvas aria-hidden="true"></canvas><b>DPC Wrap 2026</b><small>Your year on court</small><span>See my year</span></a>
+<script src="/wrapped/banner.js" defer></script>
 
 <!-- Start a Game (Americano) — gated to a single account -->
 <a href="americano.html" id="startGameCard" class="animate-fade-up-d2" style="display:none;align-items:center;gap:14px;margin:0 20px 24px;padding:16px 18px;background:var(--accent);color:#fff;border-radius:var(--radius);text-decoration:none;box-shadow:0 8px 22px var(--accent-glow)">

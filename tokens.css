@@ -60,3 +60,16 @@
 .bnav-tab.active{background:var(--accent-soft)!important;color:var(--accent)!important;}
 .bnav-tab.active svg{stroke:var(--accent);}
 .bnav-tab.active::before{display:none!important;}  /* kill calendar underline bar */
+
+/* DPC Wrap banner (home + Dashboard): the Wrap's own look; /wrapped/banner.js draws the moving dots */
+@font-face{font-family:Archivo;src:url(/wrapped/archivo.woff2) format('woff2');font-weight:600 900;font-stretch:100% 125%;font-display:swap}
+.wrap-ban{position:relative;display:grid;place-content:center;justify-items:center;height:216px;margin:0 20px 24px;border-radius:20px;overflow:hidden;background:#08261f;color:#fbeed4;text-decoration:none;text-align:center}
+.wrap-ban canvas{position:absolute;inset:0;width:100%;height:100%}
+.wrap-ban b,.wrap-ban small,.wrap-ban span{position:relative}
+.wrap-ban b{font:900 clamp(26px,7.8vw,31px)/1.1 Archivo,Arial,sans-serif;font-stretch:122%;letter-spacing:-.03em;white-space:nowrap}
+.wrap-ban small{margin:7px 0 18px;font:650 15px/1.2 Archivo,Arial,sans-serif;color:#cfdccb}
+.wrap-ban span{padding:14px 24px;border-radius:99px;background:#fbeed4;color:#0c2019;font:800 15px/1 Archivo,Arial,sans-serif;font-stretch:112%;transition:transform .15s}
+.wrap-ban:active span{transform:scale(.96)}
+.wrap-ban:focus-visible{outline:3px solid #ff9a78;outline-offset:-3px}
+#home+.wrap-ban{height:250px;margin:16px 16px 0;border-radius:28px}
+@media(min-width:700px){#home+.wrap-ban{height:340px;margin:24px 24px 0;border-radius:36px}#home+.wrap-ban b{font-size:48px}#home+.wrap-ban small{font-size:18px}}
