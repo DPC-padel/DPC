@@ -246,3 +246,46 @@ def compute(matches, adjustments, inputs, bonus, order):
             r["Ranking"] = 1 + sum(1 for o in table if o["Rating"] > r["Rating"]) + \
                            sum(1 for o in table if o["Rating"] == r["Rating"] and o["Score"] > r["Score"])
     return out
+
+
+# ── Reliability (0-100): how sure we are of a rating. Never changes the rating itself — decided 28 Dec 2026 ──
+# Each result is compared with what the ratings before that day expected. Close → up; far off → down, by half
+# as much when the player did better than expected. Results against reliable players count for more.
+def reliability(matches, adjustments, inputs, order):
+    """{name key: 5-100} for everyone with an americano (4+ ranked), tournament match or added game."""
+    days = {}
+    for m in matches:
+        if m["type"] == "Personal" and m.get("source") != "player":
+            continue
+        days.setdefault(str(m.get("date") or ""), {}).setdefault((m["type"] != "Americano", m["venue"], str(m.get("match_id"))), []).append(m)
+    rel = {}
+    for day in sorted(days):
+        before = compute([m for m in matches if str(m.get("date") or "") < day], adjustments, inputs, {}, order)
+        rated = {(v, key(r["Name"])): r["Rating"] for v, t in before.items() for r in t
+                 if r["Matches played"] or r["Added games"] or num(r["Initial R"])}
+        for (_, v, _id), group in sorted(days[day].items()):
+            was = dict(rel)
+            trust = lambda ks: .5 + .5 * sum(was.get(k, 0) for k in ks) / max(1, len(ks))
+            if group[0]["type"] == "Americano":
+                rank = {key(m["player_name"]): num(m.get("rank")) for m in group if (num(m.get("rank")) or 0) > 0}
+                if len(rank) < 4:
+                    continue
+                got = [rated[(v, k)] for k in rank if (v, k) in rated]
+                r = {k: rated.get((v, k), sum(got) / len(got) if got else 3.0) for k in rank}   # unknown: the match's average
+                for k in rank:
+                    o = [j for j in rank if j != k]
+                    seed = sum((r[j] > r[k]) + (r[j] == r[k]) / 2 for j in o)
+                    finish = sum((rank[j] < rank[k]) + (rank[j] == rank[k]) / 2 for j in o)
+                    off, a, w = abs(seed - finish) / len(o), was.get(k, 0), .35 * trust(o)
+                    rel[k] = a + w * (1 - a) * (1 - 2 * off) if off <= .5 else a - w * a * (2 * off - 1) * (.5 if finish < seed else 1)
+            else:
+                for m in group:
+                    if m.get("result") not in ("W", "L"):
+                        continue
+                    k, opp = key(m["player_name"]), [key(m[c]) for c in ("opp1", "opp2") if m.get(c)]
+                    avg = lambda ks: (lambda x: sum(x) / len(x) if x else None)([rated[(v, j)] for j in ks if (v, j) in rated])
+                    us, them, won = avg([k, key(m.get("partner"))]), avg(opp), m["result"] == "W"
+                    e = .5 if us is None or them is None else 1 / (1 + 10 ** (them - us))
+                    a, w = rel.get(k, 0), .12 * trust(opp)
+                    rel[k] = a + w * (1 - a) if abs(won - e) <= .6 else a - w * a * (.5 if won else 1)
+    return {k: max(5, round(100 * x)) for k, x in rel.items()}

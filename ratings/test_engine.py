@@ -2,7 +2,7 @@
 Run: python3 -m unittest ratings/test_engine.py   (standard library only, no network)"""
 import os, sys, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine import set_step, set_change, parse_sets, player_games, NEW_GAMES
+from engine import set_step, set_change, parse_sets, player_games, reliability, NEW_GAMES
 
 
 class SetStep(unittest.TestCase):
@@ -117,6 +117,36 @@ class PlayerGames(unittest.TestCase):
         for r in g:
             r["source"] = "sheet-import"
         self.assertEqual(player_games(out, g, self.known(out)), {})
+
+
+class Reliability(unittest.TestCase):
+    """Four players seeded 1-4; one americano a day."""
+    inputs = {("BP", n): {"initial_r": 9 - 2 * i} for i, n in enumerate("abcd")}
+
+    def play(self, *days):
+        ms = [dict(venue="BP", type="Americano", match_id=f"BPAM{i}", date=f"2026-12-{i + 1:02}", player_name=n, rank=str(r + 1), source="founder")
+              for i, order in enumerate(days) for r, n in enumerate(order)]
+        return reliability(ms, [], self.inputs, {"BP": list("abcd")})
+
+    def test_expected_finishes_raise_it(self):
+        one, five = self.play("abcd"), self.play(*["abcd"] * 5)
+        self.assertGreater(five["a"], one["a"])
+        self.assertGreater(one["a"], 5)
+
+    def test_far_from_seed_lowers_it_less_when_better(self):
+        up = self.play(*["abcd"] * 5)
+        after = self.play(*["abcd"] * 5, "dbca")      # 1st seed comes last, 4th seed wins
+        self.assertLess(after["a"], up["a"])
+        self.assertLess(after["d"], up["d"])
+        self.assertGreater(up["a"] - after["a"], up["d"] - after["d"])
+
+    def test_stays_in_range(self):
+        for x in self.play(*["abcd", "dcba"] * 15).values():
+            self.assertTrue(5 <= x <= 100)
+
+    def test_small_or_old_personal_games_do_not_count(self):
+        self.assertEqual(self.play("abc"), {})
+        self.assertEqual(reliability([dict(venue="FS", type="Personal", match_id="FSPM001", date=None, player_name="a", result="W", source="sheet-import")], [], {}, {}), {})
 
 
 if __name__ == "__main__":

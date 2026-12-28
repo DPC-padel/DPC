@@ -9,11 +9,11 @@ Needs SUPABASE_URL and SUPABASE_SERVICE_KEY. Standard library only.
 """
 import datetime, json, os, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine import VENUES, compute, key, match_score, num
+from engine import VENUES, compute, key, match_score, num, reliability
 
 FINAL = ["Name", "Contact Number", "Score", "Rating", "Semi R", "Match R", "Weighted sum", "Initial R", "Matches played",
          "Win rate", "Tournament wins", "matches bonus", "win rate bonus", "Tournament bonus", "Ranking", "Verified", "Manual bonus",
-         "Added games"]
+         "Added games", "Reliability"]
 SUB = {"Americano": ("americano", ["MP", "Score"]),
        "tournament": ("tournament", ["MP", "Won", "Loss", "F Pts", "A Pts", "Score"]),
        "personal": ("personal", ["MP", "Score"])}
@@ -76,8 +76,11 @@ def build(state, matches):
         phone.setdefault(key(p["name"]), str(p.get("phone") or ""))
 
     out = compute(matches, state.get("adjustments", []), inputs, bonus, order)
+    rel = reliability(matches, state.get("adjustments", []), inputs, order)
     tabs = {}
     for v, table in out.items():
+        for r in table:
+            r["Reliability"] = rel.get(key(r["Name"]))
         tabs[v + "_final"] = [FINAL] + [[blank(r["Name"]), phone.get(key(r["Name"]), "")] +
                                         [blank(r[c]) for c in FINAL[2:]] for r in table]
         for suffix, (field, cols) in SUB.items():
