@@ -303,6 +303,9 @@ requestAnimationFrame(frame);
 
 // ── screens: [where the ball goes, what is written, class] ──
 let W = null, SC = [], at = -1, guess = null;
+// The League card's logos load as the Wrap opens, so they are there when the card comes up. One more try if the network drops.
+const logos = [], loadLogos = () => { if (W?.dpl) for (const u of ['../img/crest.jpg', `../league/crests/${W.dpl.crest}.png`]) { const i = new Image(); i.src = u; logos.push(i); } };
+addEventListener('error', e => { const i = e.target; if (i.matches?.('.dpl img') && !i.dataset.again) { i.dataset.again = 1; setTimeout(() => i.src = i.src.split('?')[0] + '?again', 800); } }, true);
 const LOW = spot(.1, .17, .47), TOP = spot(0, .65, .43), HIGH = spot(.1, .785, .25, { racket: 1, tilt: -1.2 }), NET = spot(0, .65, .43), END = spot(.02, .03, .5);
 const h1 = (s, z = 40) => `<h1 style="--z:${z}">${s}</h1>`, p = s => `<p>${s}</p>`;
 // How far ahead of everyone else: on one screen only, the player's strongest, and only from 50% up.
@@ -400,7 +403,7 @@ st.addEventListener('click', e => {
 });
 addEventListener('keydown', e => { if (e.target.closest?.('input')) return; if (['ArrowRight', 'ArrowDown'].includes(e.key)) go(1); else if (['ArrowLeft', 'ArrowUp'].includes(e.key)) go(-1); });
 function start(w){
-  W = w; guess = null;
+  W = w; guess = null; loadLogos();
   SC = w.short ? [sCover, sLeague] : [sCover, sGuess, ...(w.tm ? [sTour] : []), ...(w.pod.length ? [sPodium] : w.best ? [sBest] : []), sRating, ...w.cards.map((c, i) => () => sCard(c, i)), ...(w.when ? [sDay] : []), ...(w.dpl ? [sLeague] : []), sName, sShare];
   show(0);
 }
