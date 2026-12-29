@@ -520,7 +520,7 @@ async function load(said){
     const [me, rows, dpl] = await Promise.all([
       peek || json(`${SB.url}/rest/v1/rpc/dashboard_for`, { method: 'POST', headers: H, body: JSON.stringify({ k: key }) }),
       boards(),
-      Promise.all([json('../league/teams/teams.json?v=2'), json('../league/results/results.json?v=1'), json('names.json?v=2'), json('titles.json?v=1')]).then(([teams, r, names, titles]) => ({ teams, ties: r.ties, names, titles })).catch(() => null),
+      Promise.all([json('../league/teams/teams.json?v=2'), json('../league/results/results.json?v=1'), json('names.json?v=2'), json('titles.json?v=2')]).then(([teams, r, names, titles]) => ({ teams, ties: r.ties, names, titles })).catch(() => null),
     ]);
     if (!me?.player && !session().name) { logout(); return login(); }
     const w = wrap(me?.player || {}, me?.matches || [], Object.fromEntries(rows.map(r => [r.source, r.payload])), dpl);
