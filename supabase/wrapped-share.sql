@@ -10,6 +10,8 @@ language sql stable security definer set search_path = public as $$
     'matches', coalesce((
       select jsonb_agg(jsonb_build_object('date', m->'date', 'matchType', m->'matchType', 'rank', m->'rank', 'score', m->'score',
         'venue', m->'venue', 'playerName', m->'playerName',
+        -- partners as a scrambled code: enough to count how many, not who
+        'partner', case when coalesce(trim(m->>'partner'), '') <> '' then left(encode(sha256(convert_to(key || lower(trim(m->>'partner')), 'UTF8')), 'hex'), 8) end,
         'opponents', to_jsonb(array_fill(0, array[case when jsonb_typeof(m->'opponents') = 'array' then jsonb_array_length(m->'opponents') else 0 end]))))
       from jsonb_array_elements(matches::jsonb) m), '[]'::jsonb))
   from dashboard_cache
