@@ -10,6 +10,7 @@
 //  script). The Dashboard needs it to read their data.
 //
 //  POST { action: 'wrapped', phone } → Wrapped without a password, by number alone.
+//  Works for registered players and for anyone on the player list who hasn't registered.
 //  Returns first name and stats to look at, never the key or phone, so it can't log in,
 //  change a password or add games. 200 unknown numbers in an hour pauses it, so nobody
 //  can run through lists of numbers.
@@ -165,19 +166,20 @@ function wrapped(phone) {
   const cache = CacheService.getScriptCache(), k = 'unknown:' + Math.floor(Date.now() / 36e5), miss = Number(cache.get(k) || 0);
   if (miss >= 200) return { success: false, message: 'Too many tries right now. Please log in, or try again in an hour.' };
 
-  const row = rowsFor(phone)[0], key = row && dashKey(row[C.PHONE - 1]);
-  if (!row) {
-    cache.put(k, String(miss + 1), 3600);
-    return { success: false, message: 'We can\'t find that number. Use the one you registered with.' };
-  }
+  // Not registered on the site is fine: anyone on the player list (Player_ID) with this number has a dashboard row.
+  const row = rowsFor(phone)[0], key = dashKey(row ? row[C.PHONE - 1] : p);
   const res = UrlFetchApp.fetch('https://zruqzybdpniofxbcwuat.supabase.co/rest/v1/rpc/dashboard_for', {
     method: 'post', contentType: 'application/json',
     headers: { apikey: 'sb_publishable_O5kl7By_s23gMXNULck-yw_cksU-9Oy' },
     payload: JSON.stringify({ k: key })
   });
   const me = JSON.parse(res.getContentText()) || {};
+  if (!row && !me.player) {
+    cache.put(k, String(miss + 1), 3600);
+    return { success: false, message: 'We can\'t find that number. Use the one you play with us on, or message DPC.' };
+  }
   if (me.player) delete me.player.phone;
-  return { success: true, name: String(row[C.NAME - 1]).trim().split(/\s+/)[0], player: me.player || null, matches: me.matches || [],
+  return { success: true, name: String(row ? row[C.NAME - 1] : me.player.name).trim().split(/\s+/)[0], player: me.player || null, matches: me.matches || [],
     share: hashPassword('wrapped:' + key).slice(0, 32) };   // code for their view-only share link (supabase/wrapped-share.sql)
 }
 

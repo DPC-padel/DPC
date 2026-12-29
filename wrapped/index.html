@@ -483,7 +483,6 @@ function login(forgot, was = '', msg = ''){
     try {
       const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'login', phone, password: secret }) });
       if (!a.success) {
-        if (/not found/i.test(a.message)) return p.textContent = 'We can’t find that number. Use the one you registered with.';
         p.innerHTML = `<b>${/incorrect/i.test(a.message) ? 'Wrong password.' : 'No password set yet.'}</b> Don’t worry, we’ll still serve your Wrap. Change it later.`;
         asked = byPhone(phone); asked.catch(() => {}); // fetched while they read, so Continue is quick
         return;
