@@ -458,50 +458,27 @@ function save(f){ const a = document.createElement('a'); a.href = URL.createObje
 const ONLY = null; // early look: leaderboard names that may open it; set to null to open it for everyone
 let act = () => {};
 function note(a, b, c, lines, label, f, out){ SC = [() => [LOW, r(0, h1(`${a} ${b} ${c}`, 44)) + r(1, p(lines.join(' '))) + r(2, `${label ? `<button data-act="1">${label}</button>` : ''}${out ? '<button data-out="1" class="tx">Log out</button>' : ''}`, 'pair'), 'top']]; act = f || (() => {}); show(0); }
-// Log in without leaving Wrapped: same players API and same saved session as /login/
+// Someone already logged in to the Dashboard on this phone goes straight in
 const logout = () => { peek = null; ['dpcDashKey', 'dpcPlayerSession', 'dpcPlayerPhone', 'dpcPlayerSessionSavedAt'].forEach(k => localStorage.removeItem(k)); };
 const API = 'https://script.google.com/macros/s/AKfycbxBKSqH8hrrf_8K55R1jOZm8g7tY4phD0pL_dSLgV3_0eSaI05kMGGAur5EhWDLCSyN/exec';
-// Wrong or forgotten password: Wrapped opens with the number alone, view only.
-const byPhone = phone => json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'wrapped', phone }) });
-async function noWorries(phone, asked = byPhone(phone)){
+// The number alone opens it, view only. No password: that is only for the Dashboard.
+async function byPhone(phone){
   waiting(); boards().catch(() => {});
   try {
-    const a = await asked;
-    if (!a.success) return login(true, phone, a.message);
+    const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'wrapped', phone }) });
+    if (!a.success) return login(phone, a.message);
     peek = a; load(true);
-  } catch (err) { window.DPC?.report('Wrapped: login', err); login(true, phone, OOPS); }
+  } catch (err) { window.DPC?.report('Wrapped: login', err); login(phone, OOPS); }
 }
 const OOPS = 'Double fault, and it’s ours. Take another serve in a minute.';
 // First thing anyone sees: the Wrap, not a form
 function intro(){ SC = [() => [spot(.08, .1, .4), r(0, h1('DPC<br>Wrap<br>2026', 100)) + `<div class="end">${r(2, '<button data-act="1">See my year</button>', 'wide')}</div>`, 'top']]; act = () => login(); show(0); }
-function login(forgot, was = '', msg = ''){
-  const [title, sub, go] = forgot ? ['No worries.', 'We’ll still serve your Wrap.', 'Continue'] : ['DPC Wrap 2026', 'Log in to see your year.', 'Show my year'];
-  SC = [() => [LOW, r(0, h1(title, 46)) + r(1, `<p>${sub}</p>`), 'top']]; show(0);
-  st.lastElementChild.querySelector('.pg').insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="98xxxxxxxx"></label>${forgot ? '' : '<label>Password<input name="password" type="password" autocomplete="current-password"></label>'}<p role="alert"></p><button>${go}</button><a href="#" data-swap>${forgot ? 'I remember my password' : 'Forgot password?'}</a>${forgot ? '<a href="../login/?tab=forgot">Set a new password</a>' : ''}</form>`);
-  const f = st.lastElementChild.querySelector('.log'), p = f.querySelector('p'), b = f.querySelector('button');
-  f.querySelector('[data-swap]').onclick = e => { e.preventDefault(); e.stopPropagation(); const v = tidy(f.phone.value); login(!forgot, v); };
+function login(was = '', msg = ''){
+  SC = [() => [LOW, r(0, h1('DPC Wrap 2026', 46)) + r(1, '<p>Enter your number to see your year.</p>'), 'top']]; show(0);
+  st.lastElementChild.querySelector('.pg').insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="98xxxxxxxx"></label><p role="alert"></p><button>Show my year</button></form>`);
+  const f = st.lastElementChild.querySelector('.log'), p = f.querySelector('p');
   f.phone.value = was; p.textContent = msg;
-  if (forgot) f.lastElementChild.onclick = () => { try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} };
-  let asked = null; // set after a wrong password: the button becomes Continue, until they type again
-  f.oninput = () => { if (asked) { asked = null; p.textContent = ''; b.textContent = go; } };
-  f.onsubmit = async e => {
-    e.preventDefault(); const phone = f.phone.value = tidy(f.phone.value), secret = forgot ? '' : f.password.value; p.textContent = '';
-    if (!phone || !forgot && !secret) return p.textContent = `Enter your phone number${forgot ? '' : ' and password'}.`;
-    if (forgot) return noWorries(phone);
-    if (asked) return noWorries(phone, asked);
-    b.disabled = true; b.textContent = 'Checking…';
-    try {
-      const a = await json(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'login', phone, password: secret }) });
-      if (!a.success) {
-        p.innerHTML = `<b>${/incorrect/i.test(a.message) ? 'Wrong password.' : 'No password set yet.'}</b> Don’t worry, we’ll still serve your Wrap. Change it later.`;
-        asked = byPhone(phone); asked.catch(() => {}); // fetched while they read, so Continue is quick
-        return;
-      }
-      Object.entries({ dpcDashKey: a.key || '', dpcPlayerSession: JSON.stringify(a.player), dpcPlayerPhone: phone, dpcPlayerSessionSavedAt: String(Date.now()) }).forEach(([k, v]) => localStorage.setItem(k, v));
-      load();
-    } catch (err) { window.DPC?.report('Wrapped: login', err); p.textContent = OOPS; }
-    finally { b.disabled = false; b.textContent = asked ? 'Continue' : go; }
-  };
+  f.onsubmit = e => { e.preventDefault(); const phone = f.phone.value = tidy(f.phone.value); if (phone) byPhone(phone); else p.textContent = 'Enter your phone number.'; };
 }
 const json = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error(`${r.status} ${u.split('?')[0]}`); return r.json(); };
 const boards = async () => {
