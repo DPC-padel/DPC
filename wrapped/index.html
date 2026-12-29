@@ -49,7 +49,7 @@ button{font:800 calc(17*var(--u))/1 Archivo,sans-serif;font-stretch:112%;color:#
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:calc(14*var(--u)) calc(16*var(--u));font-size:calc(14*var(--u));margin:calc(6*var(--u)) 0}.facts b{font-size:calc(17*var(--u));line-height:1.25}
 .dpl .pg{padding-top:calc(max(14*var(--u),env(safe-area-inset-top)) + 58*var(--u))}.lg-top{display:flex;align-items:center;gap:calc(12*var(--u));font-weight:800;font-stretch:112%;font-size:calc(18*var(--u));line-height:1.2}.lg-top img{width:calc(54*var(--u));height:calc(54*var(--u));border-radius:50%}.lg-top small{display:block;font-weight:650;font-stretch:100%;font-size:calc(14*var(--u));color:#cfe0c8}.team{width:calc(200*var(--u));height:calc(200*var(--u));object-fit:contain;border-radius:50%;background:#fff;box-shadow:0 0 0 calc(5*var(--u)) rgba(251,238,212,.18),0 0 calc(70*var(--u)) rgba(120,220,150,.5)}
 .last .pg{padding:0;align-items:center}.last .logo{opacity:1}.post{position:absolute;top:calc(max(14*var(--u),env(safe-area-inset-top)));width:calc(360*var(--u));height:calc(640*var(--u));overflow:visible}.post text{font-family:Archivo,Arial,sans-serif;font-weight:900;font-stretch:125%;letter-spacing:-.03em}.post text.s{font-weight:650;font-stretch:100%;letter-spacing:-.005em}.fadein{animation:in 1s .3s both}
-.btns{position:absolute;left:calc(24*var(--u));right:calc(24*var(--u));bottom:calc(max(12*var(--u),env(safe-area-inset-bottom)));display:grid;gap:calc(8*var(--u));justify-items:center;animation:in .9s 1s both}.btns p{background:#0c2019;border-radius:calc(16*var(--u));padding:calc(9*var(--u)) calc(14*var(--u));font-size:calc(14.5*var(--u));line-height:1.3;text-align:center}.btns div{display:flex;gap:calc(8*var(--u));width:100%}.btns div button:first-child{flex:1}.btns .tx{color:#fbeed4;background:#0c2019;padding:calc(9*var(--u)) calc(16*var(--u))}
+.btns{position:absolute;left:calc(24*var(--u));right:calc(24*var(--u));bottom:calc(max(12*var(--u),env(safe-area-inset-bottom)));display:grid;grid-template-columns:minmax(0,1fr);gap:calc(8*var(--u));justify-items:center;animation:in .9s 1s both}.btns p{background:#0c2019;border-radius:calc(16*var(--u));padding:calc(9*var(--u)) calc(14*var(--u));font-size:calc(14.5*var(--u));line-height:1.3;text-align:center}.btns div{display:flex;gap:calc(8*var(--u));width:100%}.btns div button{padding-left:calc(16*var(--u));padding-right:calc(16*var(--u))}.btns div button:first-child{flex:1}.btns .tx{color:#fbeed4;background:#0c2019;padding:calc(9*var(--u)) calc(16*var(--u))}
 .log{display:grid;gap:calc(11*var(--u));font-size:calc(15*var(--u));margin-top:calc(6*var(--u));cursor:default;background:rgba(8,32,26,.86);border:1px solid rgba(251,238,212,.16);border-radius:calc(24*var(--u));padding:calc(18*var(--u))}.log label{display:grid;gap:calc(5*var(--u))}.log input{font:650 max(16px,calc(17*var(--u))) Archivo,sans-serif;color:#fbeed4;background:#17382f;border:1.5px solid rgba(251,238,212,.3);border-radius:calc(13*var(--u));padding:calc(12*var(--u)) calc(14*var(--u));width:100%;-webkit-user-select:text;user-select:text}.log input:focus{outline:3px solid #ff9a78;outline-offset:1px}.log ::placeholder{color:#9db5a6}.log p{min-height:calc(18*var(--u));line-height:1.3}.log button{background:#ff9a78}.log button:disabled{opacity:.6}.log a{color:#fbeed4;justify-self:start;padding:calc(4*var(--u)) 0}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 
@@ -156,12 +156,13 @@ function curve(h, now){
 // League record, only on an exact full-name match (names.json links the leaderboard's short names).
 function league(d, names){
   if (!d) return null;
-  const full = names.filter(Boolean).map(x => low(d.names[low(x)] ?? x)).filter(Boolean);
+  // peek.league: the League name saved with their number, so it is them even when two players share a name.
+  const full = [low(peek?.league), ...names.filter(Boolean).map(x => low(d.names[low(x)] ?? x))].filter(Boolean);
   for (const t of d.teams) for (const p of t.squad) if (full.includes(low(p.n))) {
     let mp = 0, w = 0;
     d.ties.forEach(x => x.matches.forEach(m => { if (m.nr || m.wo || !m.ap) return;
-      [[m.hp, x.home], [m.ap, x.away]].forEach(([pair, team]) => { if (String(pair).split(' & ').some(y => low(y) === low(p.a || p.n))) { mp++; if (m.winner === team) w++; } }); }));
-    return mp ? { team: t.name, crest: t.crest, finish: t.finish, mp, w } : null;
+      [[m.hp, x.home], [m.ap, x.away]].forEach(([pair, team]) => { if ((team === t.name || team === t.key) && String(pair).split(' & ').some(y => low(y) === low(p.a || p.n))) { mp++; if (m.winner === team) w++; } }); }));
+    if (mp) return { team: t.name, crest: t.crest, finish: t.finish, mp, w };
   }
   return null;
 }
@@ -330,7 +331,7 @@ const sCard = (c, i) => [[spot(-.4, .74, .36), spot(.4, .26, .4), spot(0, .47, .
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAYSAY = ['Brunch had to wait.', 'You skipped the Monday blues.', 'Tuesday. A true believer.', 'Midweek was match day.', 'You started the weekend early.', 'Friday plans? Court plans.', 'Sleeping in was never an option.'];
 const sDay = () => { const q = W.when; return [spot(.26, .13, .36), r(0, h1(`You lived on court on ${DAYS[q.day]}s.`, 42)) + r(1, p(`${pct(q.share)} of your days on court. ${DAYSAY[q.day]}`)) + r(2, `<div class="week">${[1, 2, 3, 4, 5, 6, 0].map(i => `<i style="--h:${q.n[i] / Math.max(...q.n)}" class="${i === q.day ? 'on' : ''}"><u></u>${DAYS[i][0]}</i>`).join('')}</div>`) + `<div class="end">${r(3, `Your level<b>${q.court}</b>${q.at <= W.total ? pl(q.at, 'match') : ''}`, 'plate')}</div>`, 'top']; };
-const sLeague = () => [spot(0, .565, .4, { green: 1 }), `<div class="lg-top"><img src="../img/crest.jpg" alt=""><span>Delhi Padel League<small>Season one, 2026</small></span></div><div class="mid">${r(1, `<img class="team" src="../league/crests/${W.dpl.crest}.png" alt="">`)}</div><div class="end">${r(2, h1(`${esc(W.dpl.team)} for life.`, W.dpl.team.length > 16 ? 34 : 42))}${r(3, p(`${W.dpl.w ? `Won ${W.dpl.w} of ${pl(W.dpl.mp, 'match')}` : pl(W.dpl.mp, 'match')}. ${esc(W.dpl.finish).replace(' · ', '. ')}.`))}${r(4, p('See you in season two.'))}</div>`, 'dpl'];
+const sLeague = () => [spot(0, .565, .4, { green: 1 }), `<div class="lg-top"><img src="../img/crest.jpg" alt=""><span>Delhi Padel League<small>Season one, 2026</small></span></div><div class="mid">${r(1, `<img class="team" src="../league/crests/${W.dpl.crest}.png" alt="">`)}</div><div class="end">${r(2, h1(`${esc(W.dpl.team)} for life.`, W.dpl.team.length > 16 ? 34 : 42))}${r(3, p(`${W.dpl.w ? `Won ${W.dpl.w} of ${pl(W.dpl.mp, 'match')}` : pl(W.dpl.mp, 'match')}. ${esc(W.dpl.finish).replace(' · ', '. ')}.`))}${r(4, p('See you in season two.'))}</div>`, 'dpl', ...(W.short && unregistered() ? [`<div class="foot"><button data-share="1">${UP}Share</button><button data-reg="1" class="gh">Create account</button></div>`] : [])];
 function sName(){ const [def, path] = SHOTS[W.shot.shot]; return [spot(.14, -.02, .42), r(0, p('If you were a padel shot, you’d be the')) + r(2, h1(`${W.shot.shot}.`, 58)) + `<svg class="line shot" viewBox="0 -190 360 200"><defs>${HEAT}</defs><path class="g" d="M8 0H352M180 0V-34"/><path d="${path}" pathLength="1" stroke="url(#heat)"/><circle class="fly" r="9" style="offset-path:path('${path}')"/></svg>` + r(4, p(def)) + r(5, p(W.shot.why), 'dim'), 'top']; }
 // last screen is one SVG, so the saved picture is exactly what they see
 const T = (s, x, y, z, f, o = '') => `<text x="${x}" y="${y}" font-size="${z}" fill="${f}" ${o}>${s}</text>`;
@@ -342,7 +343,7 @@ function poster(){
     + c.map((q, i) => { const [a, b] = q.name.startsWith('The ') ? ['The', q.name.slice(4)] : [q.name.split(' ')[0], q.name.split(' ')[1]]; return `<g transform="translate(${x0 + i * (w + g)} 152)"><rect width="${w}" height="122" rx="16" fill="url(#k${i})"/><svg x="25" y="13" width="48" height="48" viewBox="0 0 100 100"><g fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${ICON[q.k].replaceAll('class="f"', `fill="${INK}"`)}</g></svg>${T(a, 49, 87, 13, INK, 'text-anchor="middle" data-max="84"')}${T(b, 49, 104, 13, INK, 'text-anchor="middle" data-max="84"')}</g>`; }).join('')
     + T('You’re the', 24, 334, 52, BALL, 'data-max="312"') + T(W.shot.shot + '.', 24, 384, 52, BALL, 'data-max="312"') + T(line(), 24, 416, 16, WHT, 'class="s" data-max="312"');
 }
-const sShare = () => [END, `<svg class="post" viewBox="0 0 360 640"><g class="fadein">${poster()}</g></svg>`, 'last', `<div class="btns"><p>Send this to your doubles partner and see which cards they got.${LINK && !peek?.shared ? ' <button data-copy="1" class="tx">Copy link</button>' : ''}</p><div><button ${peek?.shared ? 'data-mine' : 'data-share'}="1">${peek?.shared ? 'See your year' : `${UP}Share my year`}</button><button data-again="1" class="gh">Again</button></div></div>`];
+const sShare = () => [END, `<svg class="post" viewBox="0 0 360 640"><g class="fadein">${poster()}</g></svg>`, 'last', `<div class="btns"><p>Send this to your doubles partner and see which cards they got.${LINK && !peek?.shared ? ' <button data-copy="1" class="tx">Copy link</button>' : ''}${unregistered() ? ' <button data-reg="1" class="tx">Create your DPC account</button>' : ''}</p><div><button ${peek?.shared ? 'data-mine' : 'data-share'}="1">${peek?.shared ? 'See your year' : `${UP}Share my year`}</button><button data-again="1" class="gh">Again</button></div></div>`];
 
 const UP = '<svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg>';
 
@@ -397,6 +398,7 @@ st.addEventListener('click', e => {
   if (q('[data-snd]')) { mute = !mute; if (AC) hush(); q('[data-snd]').outerHTML = SND(); return; }
   if (q('[data-copy]')) return copy();
   if (q('[data-share]')) return sharePic();
+  if (q('[data-reg]')) return register();
   if (q('[data-mine]')) return location.href = '/wrapped/';
   if (q('[data-again]')) { guess = null; return show(0, -1); }
   if (q('[data-g]')) { guess = +q('[data-g]').dataset.g; return show(at); }
@@ -471,6 +473,9 @@ async function byPhone(phone){
     peek = a; load(true);
   } catch (err) { window.DPC?.report('Wrapped: login', err); login(phone, OOPS); }
 }
+// Opened by number without an account on the site: offer one. They come back here after.
+const unregistered = () => peek?.registered === false;
+function register(){ try { sessionStorage.setItem('dpcNext', 'wrapped'); } catch (e) {} location.href = '../login/?tab=register'; }
 const OOPS = 'Double fault, and it’s ours. Take another serve in a minute.';
 // First thing anyone sees: the Wrap, not a form
 function intro(){ SC = [() => [spot(.08, .1, .4), r(0, h1('DPC<br>Wrap<br>2026', 100)) + `<div class="end">${r(2, '<button data-act="1">See my year</button>', 'wide')}</div>`, 'top']]; act = () => login(); show(0); }
@@ -479,6 +484,7 @@ function login(was = '', msg = ''){
   st.lastElementChild.querySelector('.pg').insertAdjacentHTML('beforeend', `<form class="log" novalidate><label>Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="98xxxxxxxx"></label><p role="alert"></p><button>Show my year</button></form>`);
   const f = st.lastElementChild.querySelector('.log'), p = f.querySelector('p');
   f.phone.value = was; p.textContent = msg;
+  if (/find that number/.test(msg)) { f.insertAdjacentHTML('beforeend', '<a href="../login/?tab=register">New to DPC? Create your account</a>'); f.lastElementChild.onclick = e => { e.preventDefault(); register(); }; }
   f.onsubmit = e => { e.preventDefault(); const phone = f.phone.value = tidy(f.phone.value); if (phone) byPhone(phone); else p.textContent = 'Enter your phone number.'; };
 }
 const json = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error(`${r.status} ${u.split('?')[0]}`); return r.json(); };
@@ -507,14 +513,14 @@ async function load(said){
     const [me, rows, dpl] = await Promise.all([
       peek || json(`${SB.url}/rest/v1/rpc/dashboard_for`, { method: 'POST', headers: H, body: JSON.stringify({ k: key }) }),
       boards(),
-      Promise.all([json('../league/teams/teams.json?v=2'), json('../league/results/results.json?v=1'), json('names.json?v=2'), json('titles.json?v=2')]).then(([teams, r, names, titles]) => ({ teams, ties: r.ties, names, titles })).catch(() => null),
+      Promise.all([json('../league/teams/teams.json?v=2'), json('../league/results/results.json?v=1'), json('names.json?v=3'), json('titles.json?v=2')]).then(([teams, r, names, titles]) => ({ teams, ties: r.ties, names, titles })).catch(() => null),
     ]);
     if (!me?.player && !session().name) { logout(); return login(); }
     const w = wrap(me?.player || {}, me?.matches || [], Object.fromEntries(rows.map(r => [r.source, r.payload])), dpl);
-    if (!w) return note('Your year', 'starts', 'now.', ['No DPC matches', 'in 2026 yet.'], 'Home', () => location.href = '/', !peek?.shared);
+    if (!w) return note('Your year', 'starts', 'now.', ['No DPC matches', 'in 2026 yet.'], unregistered() ? 'Create your account' : 'Home', () => unregistered() ? register() : location.href = '/', !peek);
     if (ONLY && !ONLY.includes(w.key) && location.hostname !== 'localhost') return note('Coming', 'very', 'soon.', ['Your 2026 on court', 'is warming up.'], 'Home', () => location.href = '/', !peek?.shared);
     LINK = null; const c = peek ? !peek.shared && peek.share : await shareCode(key).catch(() => null); if (c) LINK = `${location.origin}/wrapped/#${c}`;
-    SEEN = { code: peek?.shared ? code : c, how: peek?.shared ? 'link' : peek ? 'number' : 'login' };
+    SEEN = { code: peek?.shared ? code : peek ? peek.code || c : c, how: peek?.shared ? 'link' : peek ? 'number' : 'login' };
     start(w); seen('open');
   } catch (e) { window.DPC?.report('Wrapped: load', e); note('Out.', 'Second', 'serve?', ['We couldn’t load', 'your year.'], 'Try again', load); }
 }

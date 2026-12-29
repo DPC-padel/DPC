@@ -10,7 +10,7 @@
 //  script). The Dashboard needs it to read their data.
 //
 //  POST { action: 'wrapped', phone } → Wrapped without a password, by number alone.
-//  Works for registered players and for anyone on the player list who hasn't registered.
+//  Works for registered players, anyone on the player list, and League players (League tab), registered or not.
 //  Returns first name and stats to look at, never the key or phone, so it can't log in,
 //  change a password or add games. 200 unknown numbers in an hour pauses it, so nobody
 //  can run through lists of numbers.
@@ -23,6 +23,7 @@
 // ============================================================
 const TAB = 'Data';
 const VISITS_TAB = 'Dashboard_Visits';
+const LEAGUE_TAB = 'League';   // Phone, Name (as on the League page): everyone who played a League match
 
 const C = {
   PHONE:        1,  // A
@@ -174,13 +175,15 @@ function wrapped(phone) {
     payload: JSON.stringify({ k: key })
   });
   const me = JSON.parse(res.getContentText()) || {};
-  if (!row && !me.player) {
+  const league = leagueName(p);
+  if (!row && !me.player && !league) {
     cache.put(k, String(miss + 1), 3600);
     return { success: false, message: 'We can\'t find that number. Use the one you play with us on, or message DPC.' };
   }
   if (me.player) delete me.player.phone;
-  return { success: true, name: String(row ? row[C.NAME - 1] : me.player.name).trim().split(/\s+/)[0], player: me.player || null, matches: me.matches || [],
-    share: hashPassword('wrapped:' + key).slice(0, 32) };   // code for their view-only share link (supabase/wrapped-share.sql)
+  return { success: true, name: String(row ? row[C.NAME - 1] : me.player ? me.player.name : league).trim().split(/\s+/)[0], player: me.player || null, matches: me.matches || [],
+    league: league, registered: !!row, code: hashPassword('wrapped:' + key).slice(0, 32),   // code: counts opens (supabase/wrap-opens.sql)
+    share: me.player ? hashPassword('wrapped:' + key).slice(0, 32) : null };   // code for their view-only share link (supabase/wrapped-share.sql)
 }
 
 // DASHBOARD VISIT — first open of the day per player; later opens that day are skipped.
@@ -226,6 +229,13 @@ function getSheet() {
 function rowsFor(phone) {
   const p = ten(phone);
   return p.length < 8 ? [] : getSheet().getDataRange().getValues().slice(1).filter(function (r) { return ten(r[C.PHONE - 1]) === p; });
+}
+
+// The player's name on the League page, or '' if they didn't play.
+function leagueName(p) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(LEAGUE_TAB);
+  const row = sheet && sheet.getDataRange().getValues().slice(1).find(function (r) { return ten(r[0]) === p; });
+  return row ? String(row[1]).trim() : '';
 }
 
 function buildPlayerObj(row) {
