@@ -101,60 +101,64 @@ function wrap(player, matches, boards, dpl){
   let B = BOARDS[v], row = null;
   for (const b of [B, ...Object.values(BOARDS)]) if (b && !row) { row = (boards[b[0]]?.[b[2]] || []).find(r => names.includes(low(r.Name))); if (row) B = b; }
   const mine = league(dpl, [row?.Name, player.name, session().name]);
-  if (!row) return only(player, mine, dpl);
+  if (!row) return only(player, mine, boards, dpl);
   const me = low(row.Name), T = boards[B[0]], find = k => (T[k] || []).find(r => low(r['Player Name']) === me) || {};
-  const am = n(find(B[3]).MP), tr = find(B[4]), tm = n(tr.MP), won = n(tr.won), gf = n(tr['F Pts']), ga = n(tr['A pts']);
+  const am = n(find(B[3]).MP), tr = find(B[4]), L = mine || { mp: 0, w: 0, a: 0, b: 0, close: 0, mates: [], days: [] };
+  // League matches count as tournament matches, for this player and for everyone they are compared with.
+  const tm = n(tr.MP) + L.mp, won = n(tr.won) + L.w, gf = n(tr['F Pts']) + L.a, ga = n(tr['A pts']) + L.b;
   const total = am + tm;
-  if (!total) return only(player, mine, dpl);
-  // Everyone in the community once, by name, with the matches they played.
-  const all = {}; Object.values(BOARDS).forEach(b => (boards[b[0]]?.[b[2]] || []).forEach(r => { const k = low(r.Name); all[k] = Math.max(all[k] || 0, n(r['Matches played'])); }));
-  const counts = Object.values(all).filter(Boolean);
-  const same = (T[B[4]] || []).filter(r => n(r.MP) >= tm), rate = r => n(r.won) / n(r.MP);
+  if (!am && !tr.MP) return only(player, mine, boards, dpl);
+  const all = everyone(boards, dpl);
   // Rank as the leaderboard shows it: 2+ matches, by points.
   const q = T[B[2]].filter(r => n(r['Matches played']) >= 2), pts = r => Math.round(n(r.Score));
   const rank = n(row['Matches played']) >= 2 ? 1 + q.filter(r => pts(r) > pts(row)).length : null;
   // An americano has 6 or more players: fewer means some are saved under another court, so the total isn't known (of: 0).
   const best = matches.filter(m => m.matchType === 'Americano' && n(m.rank)).map(m => { const of = (m.opponents || []).length + 1; return { rank: n(m.rank), of: of < 6 ? 0 : of, date: m.date }; }).filter(x => !x.of || x.rank <= x.of).sort((a, b) => a.rank - b.rank || b.of - a.of)[0];
   const w = { name: (player.name || row.Name).trim().split(/\s+/)[0], venue: B[1], am, tm, won, gf, ga, total, rank, best, rating: n(row.Rating),
-    players: counts.length, fewer: counts.filter(c => c < total).length, same: same.length, asOften: same.filter(r => rate(r) >= won / tm).length,
+    lgWin: mine?.finish === 'Champions',
     curve: curve(player.ratingHistory, n(row.Rating)), avg: n(row['Win rate']), dpl: mine };
-  const tt = (T[B[4]] || []).filter(r => n(r.MP)), mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
-  w.avgM = mean(counts); w.avgT = mean(tt.map(r => n(r.MP))); w.avgWin = tt.reduce((x, r) => x + n(r.won), 0) / (tt.reduce((x, r) => x + n(r.MP), 0) || 1);
   w.top3 = matches.filter(m => m.matchType === 'Americano' && n(m.rank) && n(m.rank) <= 3).length;
   const sets = matches.filter(m => m.matchType === 'Tournament').map(m => { const x = String(m.score || '').match(/^\s*(\d+)(?:\.0)?\s*-\s*(\d+)(?:\.0)?\s*$/); return x && { a: +x[1], b: +x[2], date: m.date }; }).filter(Boolean);
-  w.close = sets.filter(x => Math.abs(x.a - x.b) === 1);
+  w.close = sets.filter(x => Math.abs(x.a - x.b) === 1).length + L.close;
   const c = w.curve.p; w.gain = +(c.at(-1).r - c[0].r).toFixed(2);
   let hi = c[0].r, lo = null; w.back = 0; c.forEach(x => { if (lo !== null) w.back = Math.max(w.back, x.r - lo); if (x.r <= hi - .03) lo = lo === null ? x.r : Math.min(lo, x.r); hi = Math.max(hi, x.r); }); w.back = +w.back.toFixed(2);
   w.key = low(row.Name); w.pod = titles(low(row.Name), dpl); w.wins = w.pod.filter(p => p.first).length;
   w.mates = [...new Set(matches.filter(m => m.matchType === 'Tournament' && m.partner).map(m => low(m.partner)))];
+  // A League partner counts as new only if nobody with that first name is on the DPC list (the sheets write names differently).
+  const first = x => x.split(' ')[0]; w.mates.push(...L.mates.filter(x => !w.mates.some(y => first(y) === first(x))));
   const real = matches.filter(m => m.matchType !== 'Personal'); // the total leaves personal games out, so the day and court do too
-  const ats = real.map(m => m.at).filter(Boolean), t0 = Math.min(...ats); w.late = ats.length && t0 >= Date.UTC(2026, 8, 1) ? MONTHS[new Date(t0).getUTCMonth()] : '';
+  const ats = [...real.map(m => m.at).filter(Boolean), ...L.days], t0 = Math.min(...ats); w.late = ats.length && t0 >= Date.UTC(2026, 8, 1) ? MONTHS[new Date(t0).getUTCMonth()] : '';
   const days = [...new Set(ats)].map(t => new Date(t).getUTCDay()), dn = [0,1,2,3,4,5,6].map(d => days.filter(x => x === d).length), court = {}; real.forEach(m => { const k = BOARDS[low(m.venue).replace(/\s/g, '')]?.[1]; if (k) court[k] = (court[k] || 0) + 1; }); const fav = Object.entries(court).sort((a, b) => b[1] - a[1])[0];
   w.when = days.length >= 3 && fav && Math.max(...dn) > 1 ? { n: dn, day: dn.indexOf(Math.max(...dn)), share: Math.max(...dn) / days.length, court: fav[0], at: fav[1] } : null;
   w.mate = partner(w, T[B[2]], T[B[3]], T[B[4]]);
-  // "Ahead of x%": counted from the leaderboards, each person once (their busiest venue), rounded down, never counting ties as beaten.
-  const ppl = {}, tour = {}; Object.values(BOARDS).forEach(b => { (boards[b[0]]?.[b[2]] || []).forEach(r => { const k = low(r.Name), m = n(r['Matches played']); if (m && !(ppl[k]?.m >= m)) ppl[k] = { m, r: n(r.Rating) }; }); (boards[b[0]]?.[b[4]] || []).forEach(r => { const k = low(r['Player Name']), m = n(r.MP); if (m && !(tour[k]?.m >= m)) tour[k] = { m, w: n(r.won), a: n(r['A pts']), d: n(r['F Pts']) - n(r['A pts']) }; }); });
-  const P = Object.values(ppl), Q = Object.values(tour), Q3 = Q.filter(q => q.m >= 3), part = (a, f) => a.length > 9 ? Math.min(99, Math.floor(100 * a.filter(f).length / a.length)) : 0;
   const champs = new Set((dpl?.titles || []).flatMap(t => w.wins ? t[2] : [...t[2], ...t[3]]).map(low));
-  w.ahead = { played: part(P, q => q.m < total), rating: part(P, q => q.r < w.rating), won: part(Q, q => q.w < won), final: w.pod.length ? Math.min(99, Math.floor(100 * (1 - champs.size / P.length))) : 0, day: best?.of ? Math.floor(100 * (best.of - best.rank) / best.of) : 0,
-    closer: part(Q3, q => q.w / q.m < won / tm), bandit: part(Q3, q => q.d / q.m < (gf - ga) / tm), glass: part(Q3, q => q.a / q.m > ga / tm) };
+  compare(w, all); w.ahead.rating = w.rating ? share(all.filter(q => q.r), q => q.r < w.rating) : 0;
+  w.ahead.final = w.pod.length ? Math.min(99, Math.floor(100 * (1 - champs.size / all.length))) : 0; w.ahead.day = best?.of ? Math.floor(100 * (best.of - best.rank) / best.of) : 0;
   w.cards = earned(w); w.shot = padelShot(w);
   return w;
 }
-// Played the League but no DPC match yet: the same story, counted from their League matches.
-function only(player, dpl, d){
+// Played the League but no other DPC match yet: the same story, counted from their League matches.
+function only(player, dpl, boards, d){
   if (!dpl) return null;
-  const ms = dpl.ms, won = dpl.w, tm = dpl.mp, sum = k => ms.reduce((x, m) => x + m[k], 0), all = {};
-  d.ties.forEach(x => x.matches.forEach(m => { if (!m.nr && !m.wo && m.ap) [[m.hp, x.home], [m.ap, x.away]].forEach(([pair, team]) => pair.split(' & ').forEach(y => { const q = all[low(y) + team] ||= { m: 0, w: 0 }; q.m++; if (m.winner === team) q.w++; })); }));
-  const P = Object.values(all), part = f => Math.min(99, Math.floor(100 * P.filter(f).length / P.length));
-  const w = { name: String(player.name || session().name || 'Player').trim().split(/\s+/)[0], dpl, short: true, am: 0, tm, won, total: tm, gf: sum('a'), ga: sum('b'), top3: 0, back: 0, gain: 0, late: '', pod: [], wins: dpl.finish === 'Champions' ? 1 : 0,
-    close: ms.filter(m => m.one && Math.abs(m.a - m.b) === 1), mates: [...new Set(ms.map(m => m.mate).filter(Boolean))], players: P.length, fewer: P.filter(q => q.m < tm).length, avgM: P.reduce((x, q) => x + q.m, 0) / P.length };
-  w.ahead = { played: part(q => q.m < tm), won: part(q => q.w < won), final: 0, day: 0, rating: 0 };
-  w.cards = earned(w).map(c => ({ ...c, say: c.say.map(inLeague) })); w.shot = padelShot(w); w.shot.why = inLeague(w.shot.why);
+  const w = { name: String(player.name || session().name || 'Player').trim().split(/\s+/)[0], dpl, short: true, am: 0, tm: dpl.mp, won: dpl.w, total: dpl.mp, gf: dpl.a, ga: dpl.b, top3: 0, back: 0, gain: 0, late: '', pod: [], wins: 0, lgWin: dpl.finish === 'Champions', close: dpl.close, mates: dpl.mates, ahead: { final: 0, day: 0, rating: 0 } };
+  compare(w, everyone(boards, d)); w.cards = earned(w); w.shot = padelShot(w);
   return w;
 }
-// The cards and shots are written for DPC tournaments; the same words for the League
-const inLeague = s => typeof s !== 'string' ? s : s.replace('You won a DPC tournament', 'Your team won the League').replace('in tournaments', 'in the League').replace(/tournament (match|partner)/g, 'League $1').replace('DPC player', 'League player').replace('Your DPC journey', 'Your League journey').replace('heart of this community', 'heart of your team');
+// Everyone once: their busiest venue's table (m matches, r rating; t, w, a, d: tournament matches, wins, games lost, difference) plus their League matches.
+function everyone(boards, d){
+  const ppl = {}, tour = {};
+  Object.values(BOARDS).forEach(b => { (boards[b[0]]?.[b[2]] || []).forEach(r => { const k = low(r.Name), m = n(r['Matches played']); if (m && !(ppl[k]?.m >= m)) ppl[k] = { m, r: n(r.Rating) }; }); (boards[b[0]]?.[b[4]] || []).forEach(r => { const k = low(r['Player Name']), m = n(r.MP); if (m && !(tour[k]?.t >= m)) tour[k] = { t: m, w: n(r.won), a: n(r['A pts']), d: n(r['F Pts']) - n(r['A pts']) }; }); });
+  const lg = (d ? d.teams : []).flatMap(t => t.squad.map(p => ({ k: low(p.n), ...record(d, t, p) }))).filter(q => q.mp), add = (q, l) => ({ ...q, m: q.m + l.mp, t: q.t + l.mp, w: q.w + l.w, a: q.a + l.b, d: q.d + l.a - l.b });
+  const out = [...new Set([...Object.keys(ppl), ...Object.keys(tour)])].map(k => { const q = { m: 0, r: 0, t: 0, w: 0, a: 0, d: 0, ...tour[k], ...ppl[k] }, l = lg.find(x => !x.used && x.k === low(d.names[k] ?? k)); if (!l) return q; l.used = true; return add(q, l); });
+  return [...out, ...lg.filter(l => !l.used).map(l => add({ m: 0, r: 0, t: 0, w: 0, a: 0, d: 0 }, l))];
+}
+// "Ahead of x%": rounded down, never counting ties as beaten.
+const share = (a, f) => a.length > 9 ? Math.min(99, Math.floor(100 * a.filter(f).length / a.length)) : 0;
+function compare(w, all){
+  const P = all.filter(q => q.m), Q = all.filter(q => q.t);
+  w.players = P.length; w.fewer = P.filter(q => q.m < w.total).length; w.avgM = P.reduce((x, q) => x + q.m, 0) / (P.length || 1);
+  w.ahead = { ...w.ahead, played: share(P, q => q.m < w.total), won: share(Q, q => q.w < w.won) };
+}
 let peek = null; // set when the player came in with phone + first name: view only, nothing saved
 const session = () => { if (peek) return { name: peek.name }; try { return JSON.parse(localStorage.getItem('dpcPlayerSession')) || {}; } catch (e) { return {}; } };
 // "27.05.2026, 3; 04.06.2026, 3.1" → points. A jump over 0.5 is a change of venue scale, not form: start after it.
@@ -165,18 +169,23 @@ function curve(h, now){
   const gain = {}; p.forEach((x, i) => { if (i) gain[x.m] = (gain[x.m] || 0) + x.r - p[i-1].r; });
   return { p, jumps: Object.keys(gain).filter(m => gain[m] >= .05).sort((a, b) => gain[b] - gain[a]).slice(0, 2).sort((a, b) => a - b).map(m => MONTHS[m].toLowerCase()) };
 }
+// One player's League numbers: matches, wins, games won (a) and lost (b), one-game matches, partners, days
+function record(d, t, p){
+  const o = { mp: 0, w: 0, a: 0, b: 0, close: 0, mates: [], days: [] }, me = low(p.a || p.n);
+  d.ties.forEach(x => x.matches.forEach(m => { if (m.nr || m.wo || !m.ap) return;
+    [[m.hp, x.home, 0], [m.ap, x.away, 1]].forEach(([pair, team, i]) => { const two = pair.split(' & ').map(low); if ((team !== t.name && team !== t.key) || !two.includes(me)) return;
+      const sets = m.score.split(',').map(q => q.trim().split('–').map(Number)), a = sets.reduce((k, q) => k + q[i], 0), b = sets.reduce((k, q) => k + q[1 - i], 0), mate = two.find(y => y !== me);
+      o.mp++; if (m.winner === team) o.w++; o.a += a; o.b += b; if (sets.length < 2 && Math.abs(a - b) === 1) o.close++; if (mate && !o.mates.includes(mate)) o.mates.push(mate);
+      o.days.push(Date.UTC(2026, 10, parseInt(x.fixture.replace(/\D+/, '')))); }); })); // season one: 20 to 29 November
+  return o;
+}
 // League record, only on an exact full-name match (names.json links the leaderboard's short names).
 function league(d, names){
   if (!d) return null;
   // peek.league: the League name saved with their number, so it is them even when two players share a name.
   const full = [low(peek?.league), ...names.filter(Boolean).map(x => low(d.names[low(x)] ?? x))].filter(Boolean);
   for (const t of d.teams) for (const p of t.squad) if (full.includes(low(p.n))) {
-    let mp = 0, w = 0; const ms = [];
-    d.ties.forEach(x => x.matches.forEach(m => { if (m.nr || m.wo || !m.ap) return;
-      [[m.hp, x.home], [m.ap, x.away]].forEach(([pair, team]) => { if ((team === t.name || team === t.key) && String(pair).split(' & ').some(y => low(y) === low(p.a || p.n))) { mp++; if (m.winner === team) w++;
-        const home = pair === m.hp, sets = m.score.split(',').map(q => q.trim().split('–').map(Number)).map(q => home ? q : q.reverse());
-        ms.push({ one: sets.length < 2, a: sets.reduce((k, q) => k + q[0], 0), b: sets.reduce((k, q) => k + q[1], 0), mate: pair.split(' & ').find(y => low(y) !== low(p.a || p.n)) || '' }); } }); }));
-    if (mp) return { team: t.name, crest: t.crest, finish: t.finish, mp, w, ms };
+    const q = record(d, t, p); if (q.mp) return { team: t.name, crest: t.crest, finish: t.finish, ...q };
   }
   return null;
 }
@@ -199,7 +208,7 @@ const RULES = {
   comeback: ['The Comeback', w => w.back >= .1 && 2.4 + w.back, w => ['+' + w.back.toFixed(2), 'is how much your rating climbed back up', 'You came back stronger.']],
   climber: ['The Climber', w => w.gain >= .15 && 2.3 + w.gain, w => ['+' + w.gain.toFixed(2), 'is how much your rating went up this year', 'Your hard work is paying off.']],
   closer: ['The Closer', w => w.tm >= 3 && w.won / w.tm >= .6 && 2.2 + w.won / w.tm, w => [pct(w.won / w.tm), 'of your tournament matches won', 'When it matters, you get it done.']],
-  nail: ['The Nail Biter', w => w.close.length >= 2 && 2 + w.close.length / w.tm, w => [pct(w.close.length / w.tm), 'of your tournament matches finished just one game apart', 'You fight for every single point.']],
+  nail: ['The Nail Biter', w => w.close >= 2 && 2 + w.close / w.tm, w => [pct(w.close / w.tm), 'of your tournament matches finished just one game apart', 'You fight for every single point.']],
   bandit: ['Bandeja Bandit', w => w.tm >= 3 && (w.gf - w.ga) / w.tm >= 2 && 2.55 + (w.gf - w.ga) / w.tm / 5, w => ['+' + ((w.gf - w.ga) / w.tm).toFixed(1), 'more games than your opponents in an average tournament match', 'You take charge of the court.']],
   glass: ['The Glass Whisperer', w => w.tm >= 3 && w.ga / w.tm <= 3.5 && 3.02, w => [(w.ga / w.tm).toFixed(1), 'games is all your opponents win in an average tournament match', 'Your defence is so hard to beat.']],
   all: ['The All Rounder', w => w.mates.length >= 2 && 2 + w.mates.length / 4, w => [w.mates.length, 'different partners in tournaments', 'Everyone loves playing with you.']],
@@ -226,8 +235,8 @@ const SHOTS = {
 };
 function padelShot(w){
   const r = w.tm ? w.won / w.tm : 0, m = w.tm ? (w.gf - w.ga) / w.tm : 0, off = w.tm ? w.ga / w.tm : 9;
-  const [, shot, why] = [[w.total <= 2, 'Serve', `You’re off the mark: ${pl(w.total, 'match')}.`], [w.wins, 'Por Tres', w.wins > 1 ? `You won ${w.wins} DPC tournaments.` : 'You won a DPC tournament.'], [w.tm >= 2 && m >= 2, 'Kick Smash', 'When you win, you win big.'], [w.tm >= 2 && r >= .6, 'Smash', `You won ${pct(r)} of your tournament matches.`],
-    [w.top3 >= 2 && w.top3 / w.am >= .4, 'Vibora', `Top 3 in an americano ${w.top3} times.`], [w.close.length >= 2, 'Drop Shot', `Calm hands: ${w.close.length} matches finished one game apart.`], [w.gain >= .1, 'Chiquita', `Your rating went up by ${w.gain.toFixed(2)}.`], [w.back >= .1, 'Bajada', `Your rating climbed back up by ${w.back.toFixed(2)}.`],
+  const [, shot, why] = [[w.total <= 2, 'Serve', `You’re off the mark: ${pl(w.total, 'match')}.`], [w.lgWin && !w.wins, 'Por Tres', 'Your team won the Delhi Padel League.'], [w.wins, 'Por Tres', w.wins > 1 ? `You won ${w.wins} DPC tournaments.` : 'You won a DPC tournament.'], [w.tm >= 2 && m >= 2, 'Kick Smash', 'When you win, you win big.'], [w.tm >= 2 && r >= .6, 'Smash', `You won ${pct(r)} of your tournament matches.`],
+    [w.top3 >= 2 && w.top3 / w.am >= .4, 'Vibora', `Top 3 in an americano ${w.top3} times.`], [w.close >= 2, 'Drop Shot', `Calm hands: ${w.close} matches finished one game apart.`], [w.gain >= .1, 'Chiquita', `Your rating went up by ${w.gain.toFixed(2)}.`], [w.back >= .1, 'Bajada', `Your rating climbed back up by ${w.back.toFixed(2)}.`],
     [w.tm >= 2 && off <= 4.5, 'Bandeja', 'You make your opponents work for every game.'], [w.mates.length >= 2, 'Bandeja', `${w.mates.length} tournament partners, and you play well with them all.`],
     [w.total >= 8, 'Volley', `You played ${(w.total / w.avgM).toFixed(1)}x as many matches as the average DPC player.`], [w.tm, 'Flat Shot', `You go all in: ${pl(w.tm, 'tournament match')}.`], [1, 'Lob', `You always want one more: ${pl(w.am, 'americano')}.`]].find(x => x[0]);
   return { shot, why };
@@ -330,9 +339,9 @@ const ahead = (k, key, who = 'DPC players') => key === strongest() && W.ahead[ke
 const sCover = () => [LOW, r(0, h1(`${esc(W.name)}, your 2026 on court.`, 56)) + r(2, p('Tap to start.')), 'top'];
 const options = t => [[t, t + 2 + Math.round(t * .4), t * 2 + 4], [Math.max(1, Math.round(t * .55)), t, Math.round(t * 1.5) + 2], [Math.round(t * .3), Math.round(t * .65), t]][t < 5 ? t % 2 && t > 2 ? 1 : 0 : t % 3];
 const sGuess = () => guess === null ? [spot(.1, .435, .235, { racket: 1, tilt: .6 }), r(0, h1('How many matches did you play this year?', 34)) + r(1, p('Take a guess.')) + `<div class="end opts">${options(W.total).map((v, i) => r(2 + i, `<button data-g="${v}">${v}</button>`)).join('')}</div>`, 'top']
-  : [TOP, `<div class="mid">${r(0, `<b class="huge" data-n="${W.total}">${W.total}</b>`)}</div>` + `<div class="end">${r(1, h1(W.total === 1 ? 'match.' : 'matches.', 36))}${r(2, p((guess === W.total ? 'Spot on. ' : guess ? `You said ${guess}. ` : '') + (W.cards.some(c => c.k === 'regular') ? 'That’s a lot of great padel.' : W.ahead.played >= 50 ? '' : 'A great start.')))}${ahead(5, 'played', W.short ? 'League players' : undefined)}</div>`, ''];
-const sTour = () => [HIGH, `<div class="end">${r(0, p(W.short ? 'In the Delhi Padel League' : 'In DPC tournaments'), 'lead')}${r(1, h1(W.won ? `You won ${W.won} of your ${pl(W.tm, 'match')}.` : `You played ${pl(W.tm, 'match')}.`, 40))}<div class="dots" style="--k:${W.tm > 16 ? 14 : 24}">${Array.from({ length: Math.min(W.tm, 40) }, (_, i) => `<i class="${i < W.won ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>${r(4, p(!W.won ? 'The first win is on its way.' : W.won === W.tm ? 'A perfect record.' : 'Well played.'))}${ahead(7, 'won', W.short ? 'League players' : 'tournament players')}</div>`, ''];
-const sPodium = () => { const w = W.wins; return [NET, `<div class="onball">${r(1, `<b class="huge">${w || 2}</b>`)}</div><div class="end">${r(0, h1(w ? 'Champion.' : 'Finalist.', 54))}${r(1, p(W.short ? 'Your team won the Delhi Padel League.' : w ? w === 1 ? 'You won a DPC tournament.' : `You won ${w} DPC tournaments.` : 'You finished 2nd in a DPC tournament.'))}${ahead(3, 'final')}</div>`, '']; };
+  : [TOP, `<div class="mid">${r(0, `<b class="huge" data-n="${W.total}">${W.total}</b>`)}</div>` + `<div class="end">${r(1, h1(W.total === 1 ? 'match.' : 'matches.', 36))}${r(2, p((guess === W.total ? 'Spot on. ' : guess ? `You said ${guess}. ` : '') + (W.cards.some(c => c.k === 'regular') ? 'That’s a lot of great padel.' : W.ahead.played >= 50 ? '' : 'A great start.')))}${ahead(5, 'played')}</div>`, ''];
+const sTour = () => [HIGH, `<div class="end">${r(0, p(W.short ? 'In the Delhi Padel League' : W.dpl ? 'In tournaments and the League' : 'In DPC tournaments'), 'lead')}${r(1, h1(W.won ? `You won ${W.won} of your ${pl(W.tm, 'match')}.` : `You played ${pl(W.tm, 'match')}.`, 40))}<div class="dots" style="--k:${W.tm > 16 ? 14 : 24}">${Array.from({ length: Math.min(W.tm, 40) }, (_, i) => `<i class="${i < W.won ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>${r(4, p(!W.won ? 'The first win is on its way.' : W.won === W.tm ? 'A perfect record.' : 'Well played.'))}${ahead(7, 'won', 'tournament players')}</div>`, ''];
+const sPodium = () => { const w = W.wins + (W.lgWin ? 1 : 0), dpc = `You won ${W.wins === 1 ? 'a DPC tournament' : `${W.wins} DPC tournaments`}`; return [NET, `<div class="onball">${r(1, `<b class="huge">${w || 2}</b>`)}</div><div class="end">${r(0, h1(w ? 'Champion.' : 'Finalist.', 54))}${r(1, p(W.lgWin ? W.wins ? `${dpc}, and your team won the League.` : 'Your team won the Delhi Padel League.' : w ? `${dpc}.` : 'You finished 2nd in a DPC tournament.'))}${ahead(3, 'final')}</div>`, '']; };
 // No final? Then your best americano gets the moment instead.
 const sBest = () => { const b = W.best; return [NET, `<div class="onball">${r(1, `<b class="huge">${b.rank}</b>`)}</div><div class="end">${r(0, p('Your best day'), 'lead')}${r(1, h1(b.of ? `${ord(b.rank)} of ${b.of} players.` : `${ord(b.rank)} place.`, 46))}${r(2, p(`Americano, ${short(b.date)}.`))}${r(3, p(b.rank <= 3 ? 'You made the podium.' : 'Your best finish of the year.'))}${ahead(5, 'day', 'players that day')}</div>`, '']; };
 const months = () => { const o = {}, c0 = W.curve.p[0]; W.curve.p.forEach(q => o[q.m] = q.r); return Object.entries(o).map(([m, r]) => ({ m: +m, r })).sort((a, b) => a.m - b.m).flatMap((q, i) => !i && Math.abs(q.r - c0.r) > .005 ? [{ m: q.m, r: c0.r }, q] : [q]); };
@@ -349,7 +358,7 @@ const sLeague = () => [spot(0, .565, .4, { green: 1 }), `<div class="lg-top"><im
 function sName(){ const [def, path] = SHOTS[W.shot.shot]; return [spot(.14, -.02, .42), r(0, p('If you were a padel shot, you’d be the')) + r(2, h1(`${W.shot.shot}.`, 58)) + `<svg class="line shot" viewBox="0 -190 360 200"><defs>${HEAT}</defs><path class="g" d="M8 0H352M180 0V-34"/><path d="${path}" pathLength="1" stroke="url(#heat)"/><circle class="fly" r="9" style="offset-path:path('${path}')"/></svg>` + r(4, p(def)) + r(5, p(W.shot.why), 'dim'), 'top']; }
 // last screen is one SVG, so the saved picture is exactly what they see
 const T = (s, x, y, z, f, o = '') => `<text x="${x}" y="${y}" font-size="${z}" fill="${f}" ${o}>${s}</text>`;
-const line = () => `${pl(W.total, 'match')}. ${W.won ? `${pct(W.won / W.tm)} won. ` : W.best ? `Best finish ${ord(W.best.rank)}. ` : ''}${W.wins ? W.short ? 'League champion.' : `${W.wins} ${W.wins === 1 ? 'trophy' : 'trophies'}.` : W.short ? `${esc(W.dpl.team)}.` : `Rated ${W.rating.toFixed(2)}.`}`;
+const line = () => `${pl(W.total, 'match')}. ${W.won ? `${pct(W.won / W.tm)} won. ` : W.best ? `Best finish ${ord(W.best.rank)}. ` : ''}${W.wins + W.lgWin ? W.short ? 'League champion.' : pl(W.wins + W.lgWin, 'trophy').replace('trophys', 'trophies') + '.' : W.short ? `${esc(W.dpl.team)}.` : `Rated ${W.rating.toFixed(2)}.`}`;
 function poster(){
   const c = W.cards, w = 98, g = 9, x0 = 180 - (c.length * w + (c.length - 1) * g) / 2;
   return `<defs>${HEAT}${[0, 1, 2].map(i => `<linearGradient id="k${i}" x1="${[0, 1, .3][i]}" y1="0" x2="${[1, 0, .7][i]}" y2="1">${[['#ff7655', '#ff9d9a', '#b0a1ff'], ['#b0a1ff', '#8cc4ef', '#6bdedb'], ['#e3f554', '#f3b352', '#ff7655']][i].map((q, j) => `<stop offset="${j / 2}" stop-color="${q}"/>`).join('')}</linearGradient>`).join('')}</defs>`
@@ -357,7 +366,7 @@ function poster(){
     + c.map((q, i) => { const [a, b] = q.name.startsWith('The ') ? ['The', q.name.slice(4)] : [q.name.split(' ')[0], q.name.split(' ')[1]]; return `<g transform="translate(${x0 + i * (w + g)} 152)"><rect width="${w}" height="122" rx="16" fill="url(#k${i})"/><svg x="25" y="13" width="48" height="48" viewBox="0 0 100 100"><g fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${ICON[q.k].replaceAll('class="f"', `fill="${INK}"`)}</g></svg>${T(a, 49, 87, 13, INK, 'text-anchor="middle" data-max="84"')}${T(b, 49, 104, 13, INK, 'text-anchor="middle" data-max="84"')}</g>`; }).join('')
     + T('You’re the', 24, 334, 52, BALL, 'data-max="312"') + T(W.shot.shot + '.', 24, 384, 52, BALL, 'data-max="312"') + T(line(), 24, 416, 16, WHT, 'class="s" data-max="312"');
 }
-const sShare = () => [END, `<svg class="post" viewBox="0 0 360 640"><g class="fadein">${poster()}</g></svg>`, 'last', `<div class="btns"><p>Send this to your doubles partner and see which cards they got.${LINK && !peek?.shared ? ' <button data-copy="1" class="tx">Copy link</button>' : ''}${unregistered() ? ' <button data-reg="1" class="tx">Create your DPC account</button>' : ''}</p><div><button ${peek?.shared ? 'data-mine' : 'data-share'}="1">${peek?.shared ? 'See your year' : `${UP}Share my year`}</button><button data-again="1" class="gh">Again</button></div></div>`];
+const sShare = () => [END, `<svg class="post" viewBox="0 0 360 640"><g class="fadein">${poster()}</g></svg>`, 'last', `<div class="btns"><p>Send this to your doubles partner and see which cards they got.${LINK && !peek?.shared ? ' <button data-copy="1" class="tx">Copy link</button>' : ''}</p><div><button ${peek?.shared ? 'data-mine' : 'data-share'}="1">${peek?.shared ? 'See your year' : `${UP}Share my year`}</button><button data-again="1" class="gh">Again</button></div></div>`];
 
 const UP = '<svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg>';
 
@@ -412,7 +421,6 @@ st.addEventListener('click', e => {
   if (q('[data-snd]')) { mute = !mute; if (AC) hush(); q('[data-snd]').outerHTML = SND(); return; }
   if (q('[data-copy]')) return copy();
   if (q('[data-share]')) return sharePic();
-  if (q('[data-reg]')) return register();
   if (q('[data-mine]')) return location.href = '/wrapped/';
   if (q('[data-again]')) { guess = null; return show(0, -1); }
   if (q('[data-g]')) { guess = +q('[data-g]').dataset.g; return show(at); }
@@ -421,7 +429,7 @@ st.addEventListener('click', e => {
 addEventListener('keydown', e => { if (e.target.closest?.('input')) return; if (['ArrowRight', 'ArrowDown'].includes(e.key)) go(1); else if (['ArrowLeft', 'ArrowUp'].includes(e.key)) go(-1); });
 function start(w){
   W = w; guess = null; loadLogos();
-  SC = w.short ? [sCover, sGuess, sTour, ...(w.wins ? [sPodium] : []), ...w.cards.map((c, i) => () => sCard(c, i)), sLeague, sName, sShare] : [sCover, sGuess, ...(w.tm ? [sTour] : []), ...(w.pod.length ? [sPodium] : w.best ? [sBest] : []), sRating, ...w.cards.map((c, i) => () => sCard(c, i)), ...(w.when ? [sDay] : []), ...(w.dpl ? [sLeague] : []), sName, sShare];
+  SC = w.short ? [sCover, sGuess, sTour, ...(w.lgWin ? [sPodium] : []), ...w.cards.map((c, i) => () => sCard(c, i)), sLeague, sName, sShare] : [sCover, sGuess, ...(w.tm ? [sTour] : []), ...(w.pod.length || w.lgWin ? [sPodium] : []), ...(w.best && !w.pod.length ? [sBest] : []), sRating, ...w.cards.map((c, i) => () => sCard(c, i)), ...(w.when ? [sDay] : []), ...(w.dpl ? [sLeague] : []), sName, sShare];
   show(0);
 }
 document.fonts.addEventListener('loadingdone', () => fit(st)); // measure again if the font lands late
