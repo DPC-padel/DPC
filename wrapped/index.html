@@ -354,7 +354,7 @@ function show(i, dir = 1){
   aim = ball; kick = 1.5; s.className = `${cls} ${dir < 0 ? 'back' : ''}`;
   s.innerHTML = `<svg class="logo" viewBox="25 9 150 24" aria-hidden="true">${mark(WHT)}</svg>${SC.length > 1 ? SND() : ''}${bars(i)}<div class="pg">${h}</div>${foot || (SC.length > 1 ? `<div class="foot"><button data-share="1">${UP}Share</button></div>` : '')}`; s.classList.toggle('one', SC.length < 2);
   was.forEach(o => { o.classList.add(dir < 0 ? 'outb' : 'out'); setTimeout(() => o.remove(), 420); });
-  st.append(s); fit(s); at = i;
+  st.append(s); fit(s); at = i; if (i && i === SC.length - 1) seen('finish');
   s.classList.add('flat'); words = textAt(s, st); s.classList.remove('flat'); clear = 0; clearTimeout(settle); settle = setTimeout(remeasure, 1800); // again once fonts and motion have settled
   SHOT = null; clearTimeout(soon); if (SC.length > 1) soon = setTimeout(() => ready(), 1900);
   s.querySelectorAll('[data-n]').forEach(q => { const to = +q.dataset.n, t0 = performance.now(), ms = Math.min(1600, to * 70 + 100); (function f(t){ const k = Math.min(1, Math.max(0, (t - t0 - 350) / ms)); q.textContent = Math.round(to * k); if (k < 1) requestAnimationFrame(f); })(t0); setTimeout(() => q.textContent = to, ms + 500); });
@@ -433,11 +433,21 @@ async function picture(){
 // ── share link: opens this player's Wrapped without a login, view only (supabase/wrapped-share.sql) ──
 let LINK = null;
 const shareCode = async key => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wrapped:' + key)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+// ── who opens it: whose Wrap, how, and a random id for this browser. No names or numbers (supabase/wrap-opens.sql) ──
+let SEEN = null;
+function seen(event){
+  if (!SEEN?.code || SEEN[event] || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return; // once each per opening
+  SEEN[event] = true; let vid = '';
+  try { vid = localStorage.getItem('dplVid') || ''; if (!vid) localStorage.setItem('dplVid', vid = Math.random().toString(36).slice(2, 12)); } catch (e) {}
+  fetch(`${SB.url}/rest/v1/wrap_opens`, { method: 'POST', keepalive: true, headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ code: SEEN.code, how: SEEN.how, event, vid: vid || 'none', device: matchMedia('(max-width: 767px)').matches ? 'mobile' : 'desktop' }) }).catch(() => {});
+}
 async function copy(){
+  seen('share');
   try { await navigator.clipboard.writeText(LINK); window.DPC?.toast('Link copied. Paste it anywhere.'); } catch (e) { prompt('Copy your link', LINK); }
 }
 // Share opens the phone's own share screen with the picture; browsers without one save it instead
 async function sharePic(){
+  seen('share');
   let f; try { f = await ready(); } catch (e) { return window.DPC?.toast('That picture didn’t load. Try once more.'); }
   if (!navigator.canShare?.({ files: [f] })) { save(f); return window.DPC?.toast('Picture saved. Post it to your story.'); }
   try { await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'NotAllowedError') window.DPC?.toast('Your picture is ready. Tap Share again.'); else if (!['AbortError', 'InvalidStateError'].includes(e.name)) save(f); }
@@ -526,7 +536,8 @@ async function load(said){
     if (!w) return note('Your year', 'starts', 'now.', ['No DPC matches', 'in 2026 yet.'], 'Home', () => location.href = '/', !peek?.shared);
     if (ONLY && !ONLY.includes(w.key) && location.hostname !== 'localhost') return note('Coming', 'very', 'soon.', ['Your 2026 on court', 'is warming up.'], 'Home', () => location.href = '/', !peek?.shared);
     LINK = null; const c = peek ? !peek.shared && peek.share : await shareCode(key).catch(() => null); if (c) LINK = `${location.origin}/wrapped/#${c}`;
-    start(w);
+    SEEN = { code: peek?.shared ? code : c, how: peek?.shared ? 'link' : peek ? 'number' : 'login' };
+    start(w); seen('open');
   } catch (e) { window.DPC?.report('Wrapped: load', e); note('Out.', 'Second', 'serve?', ['We couldn’t load', 'your year.'], 'Try again', load); }
 }
 load();
