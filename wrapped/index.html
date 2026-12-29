@@ -27,7 +27,7 @@ section{--u:min(100cqw / 360,100cqh / 640);position:absolute;inset:0;font:650 ca
 .pg{position:absolute;inset:0;padding:calc(max(14*var(--u),env(safe-area-inset-top)) + 62*var(--u)) calc(24*var(--u)) calc(max(30*var(--u),env(safe-area-inset-bottom)));display:flex;flex-direction:column;gap:calc(12*var(--u))}
 .end{margin-top:auto;display:flex;flex-direction:column;gap:calc(9*var(--u))}.mid{flex:1;display:grid;place-items:center}.mids{text-align:center}.mids .pg{justify-content:center;align-items:center;gap:calc(20*var(--u))}
 h1{font:900 calc(var(--z,40)*var(--u))/1.04 Archivo,Arial,sans-serif;font-stretch:122%;letter-spacing:-.035em;color:#fbeed4;text-wrap:balance}
-.huge{display:block;font:900 calc(var(--z,150)*var(--u))/1 Archivo,Arial,sans-serif;font-stretch:125%;letter-spacing:-.05em;color:#fbeed4}.onball{position:absolute;left:0;right:0;top:35%;transform:translateY(-50%);text-align:center}.mid .huge,.onball .huge{text-shadow:none;-webkit-text-stroke:calc(20*var(--u)) #08261f;paint-order:stroke fill;font-size:calc(var(--big,156)*var(--u))}
+.huge{display:block;font:900 calc(var(--z,150)*var(--u))/1 Archivo,Arial,sans-serif;font-stretch:125%;letter-spacing:-.05em;color:#fbeed4}.onball{position:absolute;left:0;right:0;top:35%;transform:translateY(-50%);text-align:center}.mid .huge,.onball .huge{text-shadow:none;-webkit-text-stroke:calc(20*var(--u)) #08261f;paint-order:stroke fill;font-size:calc(156*var(--u))}
 .dim{opacity:1;color:#cfdccb;font-size:.88em}
 /* in: rise out of a soft blur, one after another; out: lift away */
 .r{animation:in .85s cubic-bezier(.16,.84,.3,1) both;animation-delay:calc(.28s + var(--i)*.13s)}@keyframes in{from{opacity:0;transform:translateY(calc(34*var(--u)));filter:blur(8px)}}.back .r{animation-name:inb}@keyframes inb{from{opacity:0;transform:translateY(calc(-34*var(--u)));filter:blur(8px)}}
@@ -71,8 +71,6 @@ button{white-space:nowrap}
 .line,.ends,.ahead{max-width:calc(312*var(--u))}
 .btns p .tx{display:inline;padding:0;font-size:inherit;line-height:inherit;background:none}
 
-/* every League match: score, team, partner */
-.runs{list-style:none;margin:calc(14*var(--u)) 0 0;padding:0}.runs li{display:flex;align-items:center;gap:calc(12*var(--u));height:calc(var(--k)*var(--u))}.runs b{flex:none;min-width:calc(56*var(--u));padding:calc(5*var(--u)) calc(8*var(--u));border-radius:99px;text-align:center;font-size:calc(14*var(--u));line-height:1.1;box-shadow:inset 0 0 0 1.5px rgba(251,238,212,.4)}.runs .on b{background:#fbeed4;color:#0c2019;box-shadow:none}.runs span{font-size:calc(14.5*var(--u));font-weight:700;line-height:1.15}.runs small{display:block;font-size:calc(12*var(--u));font-weight:500;opacity:.8}
 /* sound on or off, level with the logo; the tap area is bigger than the icon */
 .snd{position:absolute;z-index:3;top:calc(max(14*var(--u),env(safe-area-inset-top)) - 10*var(--u));right:calc(13*var(--u));width:calc(44*var(--u));height:calc(44*var(--u));padding:calc(11*var(--u));background:none;color:#fbeed4}.snd svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.snd path:first-child{fill:currentColor}.out .snd,.outb .snd{visibility:hidden}
 </style>
@@ -143,7 +141,7 @@ function wrap(player, matches, boards, dpl){
   w.cards = earned(w); w.shot = padelShot(w);
   return w;
 }
-// Played the League but no DPC match yet: the whole story from their League matches (15 ties, 20 to 29 November).
+// Played the League but no DPC match yet: the same story, counted from their League matches.
 function only(player, dpl, d){
   if (!dpl) return null;
   const ms = dpl.ms, won = dpl.w, tm = dpl.mp, sum = k => ms.reduce((x, m) => x + m[k], 0), all = {};
@@ -152,14 +150,11 @@ function only(player, dpl, d){
   const w = { name: String(player.name || session().name || 'Player').trim().split(/\s+/)[0], dpl, short: true, am: 0, tm, won, total: tm, gf: sum('a'), ga: sum('b'), top3: 0, back: 0, gain: 0, late: '', pod: [], wins: dpl.finish === 'Champions' ? 1 : 0,
     close: ms.filter(m => m.one && Math.abs(m.a - m.b) === 1), mates: [...new Set(ms.map(m => m.mate).filter(Boolean))], players: P.length, fewer: P.filter(q => q.m < tm).length, avgM: P.reduce((x, q) => x + q.m, 0) / P.length };
   w.ahead = { played: part(q => q.m < tm), won: part(q => q.w < won), final: 0, day: 0, rating: 0 };
-  // The match to remember: the biggest win, or the closest one if there was no win yet.
-  w.top = [...ms].sort((x, y) => y.won - x.won || (y.a - y.b) - (x.a - x.b))[0]; if (!w.top.won && w.top.a < 4) w.top = null;
-  w.duo = w.mates.map(k => { const q = ms.filter(m => m.mate === k); return { k, m: q.length, w: q.filter(m => m.won).length }; }).filter(q => q.w > 1).sort((x, y) => y.w - x.w || x.m - y.m)[0];
   w.cards = earned(w).map(c => ({ ...c, say: c.say.map(inLeague) })); w.shot = padelShot(w); w.shot.why = inLeague(w.shot.why);
   return w;
 }
 // The cards and shots are written for DPC tournaments; the same words for the League
-const inLeague = s => typeof s !== 'string' ? s : s.replace('You won a DPC tournament', 'Your team won the League').replace('in tournaments', 'in the League').replace(/tournament (match|partner)/g, 'League $1').replace('DPC player', 'League player').replace('played this year', 'played in season one').replace('Your DPC journey', 'Your League journey').replace('heart of this community', 'heart of your team');
+const inLeague = s => typeof s !== 'string' ? s : s.replace('You won a DPC tournament', 'Your team won the League').replace('in tournaments', 'in the League').replace(/tournament (match|partner)/g, 'League $1').replace('DPC player', 'League player').replace('Your DPC journey', 'Your League journey').replace('heart of this community', 'heart of your team');
 let peek = null; // set when the player came in with phone + first name: view only, nothing saved
 const session = () => { if (peek) return { name: peek.name }; try { return JSON.parse(localStorage.getItem('dpcPlayerSession')) || {}; } catch (e) { return {}; } };
 // "27.05.2026, 3; 04.06.2026, 3.1" → points. A jump over 0.5 is a change of venue scale, not form: start after it.
@@ -180,7 +175,7 @@ function league(d, names){
     d.ties.forEach(x => x.matches.forEach(m => { if (m.nr || m.wo || !m.ap) return;
       [[m.hp, x.home], [m.ap, x.away]].forEach(([pair, team]) => { if ((team === t.name || team === t.key) && String(pair).split(' & ').some(y => low(y) === low(p.a || p.n))) { mp++; if (m.winner === team) w++;
         const home = pair === m.hp, sets = m.score.split(',').map(q => q.trim().split('–').map(Number)).map(q => home ? q : q.reverse());
-        ms.push({ won: m.winner === team, score: sets.map(q => q.join('–')).join(', '), one: sets.length < 2, a: sets.reduce((k, q) => k + q[0], 0), b: sets.reduce((k, q) => k + q[1], 0), v: home ? x.away : x.home, foes: home ? m.ap : m.hp, mate: pair.split(' & ').find(y => low(y) !== low(p.a || p.n)) || '' }); } }); }));
+        ms.push({ one: sets.length < 2, a: sets.reduce((k, q) => k + q[0], 0), b: sets.reduce((k, q) => k + q[1], 0), mate: pair.split(' & ').find(y => low(y) !== low(p.a || p.n)) || '' }); } }); }));
     if (mp) return { team: t.name, crest: t.crest, finish: t.finish, mp, w, ms };
   }
   return null;
@@ -309,7 +304,7 @@ let cur = spot(0, -.4, .3), aim = [...cur], kick = 0, last = 0, clock = 4;
 let words = [], clear = 0;
 function textAt(s, box){
   const b = box.getBoundingClientRect(), R = document.createRange();
-  return [...s.querySelectorAll('h1,p,.ahead span,.ahead u,.ends span,.lg-top span,.week i,.runs li,.facts .r,.post text,.logo')].filter(x => !x.closest('.card,.plate,.btns,.log,.foot') && !(x.matches('p') && x.closest('.mids'))).map(x => { if (x.matches('text,svg,u')) return x.getBoundingClientRect(); R.selectNodeContents(x); return R.getBoundingClientRect(); })
+  return [...s.querySelectorAll('h1,p,.ahead span,.ahead u,.ends span,.lg-top span,.week i,.facts .r,.post text,.logo')].filter(x => !x.closest('.card,.plate,.btns,.log,.foot') && !(x.matches('p') && x.closest('.mids'))).map(x => { if (x.matches('text,svg,u')) return x.getBoundingClientRect(); R.selectNodeContents(x); return R.getBoundingClientRect(); })
     .filter(q => q.width && q.height).map(q => [(q.left + q.width / 2 - b.left - b.width / 2) / b.width, (b.bottom - q.top - q.height / 2) / b.width, q.width / 2 / b.width, q.height / 2 / b.width]);
 }
 const remeasure = () => { const s = st.lastElementChild; if (s?.matches('section')) words = textAt(s, st); };
@@ -332,12 +327,12 @@ const h1 = (s, z = 40) => `<h1 style="--z:${z}">${s}</h1>`, p = s => `<p>${s}</p
 // How far ahead of everyone else: on one screen only, the player's strongest, and only from 50% up.
 const strongest = () => ['played', ...(W.won ? ['won'] : []), W.pod.length ? 'final' : 'day', 'rating'].reduce((a, b) => W.ahead[b] > W.ahead[a] ? b : a);
 const ahead = (k, key, who = 'DPC players') => key === strongest() && W.ahead[key] >= 50 ? r(k, `<span>Ahead of <b>${W.ahead[key]}%</b> ${who}.</span><u style="--p:${W.ahead[key]}%"></u>`, 'ahead') : '';
-const sCover = () => [LOW, r(0, h1(`${esc(W.name)}, ${W.short ? 'your League season' : 'your 2026 on court'}.`, 56)) + r(2, p('Tap to start.')), 'top'];
+const sCover = () => [LOW, r(0, h1(`${esc(W.name)}, your 2026 on court.`, 56)) + r(2, p('Tap to start.')), 'top'];
 const options = t => [[t, t + 2 + Math.round(t * .4), t * 2 + 4], [Math.max(1, Math.round(t * .55)), t, Math.round(t * 1.5) + 2], [Math.round(t * .3), Math.round(t * .65), t]][t < 5 ? t % 2 && t > 2 ? 1 : 0 : t % 3];
-const sGuess = () => guess === null ? [spot(.1, .435, .235, { racket: 1, tilt: .6 }), r(0, h1(W.short ? 'How many League matches did you play?' : 'How many matches did you play this year?', 34)) + r(1, p('Take a guess.')) + `<div class="end opts">${options(W.total).map((v, i) => r(2 + i, `<button data-g="${v}">${v}</button>`)).join('')}</div>`, 'top']
+const sGuess = () => guess === null ? [spot(.1, .435, .235, { racket: 1, tilt: .6 }), r(0, h1('How many matches did you play this year?', 34)) + r(1, p('Take a guess.')) + `<div class="end opts">${options(W.total).map((v, i) => r(2 + i, `<button data-g="${v}">${v}</button>`)).join('')}</div>`, 'top']
   : [TOP, `<div class="mid">${r(0, `<b class="huge" data-n="${W.total}">${W.total}</b>`)}</div>` + `<div class="end">${r(1, h1(W.total === 1 ? 'match.' : 'matches.', 36))}${r(2, p((guess === W.total ? 'Spot on. ' : guess ? `You said ${guess}. ` : '') + (W.cards.some(c => c.k === 'regular') ? 'That’s a lot of great padel.' : W.ahead.played >= 50 ? '' : 'A great start.')))}${ahead(5, 'played', W.short ? 'League players' : undefined)}</div>`, ''];
 const sTour = () => [HIGH, `<div class="end">${r(0, p(W.short ? 'In the Delhi Padel League' : 'In DPC tournaments'), 'lead')}${r(1, h1(W.won ? `You won ${W.won} of your ${pl(W.tm, 'match')}.` : `You played ${pl(W.tm, 'match')}.`, 40))}<div class="dots" style="--k:${W.tm > 16 ? 14 : 24}">${Array.from({ length: Math.min(W.tm, 40) }, (_, i) => `<i class="${i < W.won ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>${r(4, p(!W.won ? 'The first win is on its way.' : W.won === W.tm ? 'A perfect record.' : 'Well played.'))}${ahead(7, 'won', W.short ? 'League players' : 'tournament players')}</div>`, ''];
-const sPodium = () => { const w = W.wins; return [NET, `<div class="onball">${r(1, `<b class="huge">${w || 2}</b>`)}</div><div class="end">${r(0, h1(w ? 'Champion.' : 'Finalist.', 54))}${r(1, p(w ? w === 1 ? 'You won a DPC tournament.' : `You won ${w} DPC tournaments.` : 'You finished 2nd in a DPC tournament.'))}${ahead(3, 'final')}</div>`, '']; };
+const sPodium = () => { const w = W.wins; return [NET, `<div class="onball">${r(1, `<b class="huge">${w || 2}</b>`)}</div><div class="end">${r(0, h1(w ? 'Champion.' : 'Finalist.', 54))}${r(1, p(W.short ? 'Your team won the Delhi Padel League.' : w ? w === 1 ? 'You won a DPC tournament.' : `You won ${w} DPC tournaments.` : 'You finished 2nd in a DPC tournament.'))}${ahead(3, 'final')}</div>`, '']; };
 // No final? Then your best americano gets the moment instead.
 const sBest = () => { const b = W.best; return [NET, `<div class="onball">${r(1, `<b class="huge">${b.rank}</b>`)}</div><div class="end">${r(0, p('Your best day'), 'lead')}${r(1, h1(b.of ? `${ord(b.rank)} of ${b.of} players.` : `${ord(b.rank)} place.`, 46))}${r(2, p(`Americano, ${short(b.date)}.`))}${r(3, p(b.rank <= 3 ? 'You made the podium.' : 'Your best finish of the year.'))}${ahead(5, 'day', 'players that day')}</div>`, '']; };
 const months = () => { const o = {}, c0 = W.curve.p[0]; W.curve.p.forEach(q => o[q.m] = q.r); return Object.entries(o).map(([m, r]) => ({ m: +m, r })).sort((a, b) => a.m - b.m).flatMap((q, i) => !i && Math.abs(q.r - c0.r) > .005 ? [{ m: q.m, r: c0.r }, q] : [q]); };
@@ -350,11 +345,7 @@ const sCard = (c, i) => [[spot(-.4, .74, .36), spot(.4, .26, .4), spot(0, .47, .
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAYSAY = ['Brunch had to wait.', 'You skipped the Monday blues.', 'Tuesday. A true believer.', 'Midweek was match day.', 'You started the weekend early.', 'Friday plans? Court plans.', 'Sleeping in was never an option.'];
 const sDay = () => { const q = W.when; return [spot(.26, .13, .36), r(0, h1(`You lived on court on ${DAYS[q.day]}s.`, 42)) + r(1, p(`${pct(q.share)} of your days on court. ${DAYSAY[q.day]}`)) + r(2, `<div class="week">${[1, 2, 3, 4, 5, 6, 0].map(i => `<i style="--h:${q.n[i] / Math.max(...q.n)}" class="${i === q.day ? 'on' : ''}"><u></u>${DAYS[i][0]}</i>`).join('')}</div>`) + `<div class="end">${r(3, `Your level<b>${q.court}</b>${q.at <= W.total ? pl(q.at, 'match') : ''}`, 'plate')}</div>`, 'top']; };
-const sLeague = () => [spot(0, .565, .4, { green: 1 }), `<div class="lg-top"><img src="../img/crest.jpg" alt=""><span>Delhi Padel League<small>Season one, 2026</small></span></div><div class="mid">${r(1, `<img class="team" src="../league/crests/${W.dpl.crest}.png" alt="">`)}</div><div class="end">${r(2, h1(`${esc(W.dpl.team)} for life.`, W.dpl.team.length > 16 ? 34 : 42))}${r(3, p(`${W.dpl.w ? `Won ${W.dpl.w} of ${pl(W.dpl.mp, 'match')}` : pl(W.dpl.mp, 'match')}. ${esc(W.dpl.finish).replace(' · ', '. ')}.`))}${W.short ? '' : r(4, p('See you in season two.'))}</div>`, 'dpl'];
-// League-only story: the match to remember, the partner they won with, and every match they played
-const sTop = () => { const m = W.top; return [NET, `<div class="onball">${r(1, `<b class="huge" style="--big:${m.one ? 118 : 52}">${m.score}</b>`)}</div><div class="end">${r(0, p(m.won ? 'Your best win' : 'Your closest match'), 'lead')}${r(1, h1(m.mate ? `You and ${esc(m.mate)}.` : 'All yours.', 40))}${r(2, p(`Against ${esc(m.foes)}, ${esc(m.v)}.`))}</div>`, '']; };
-const sDuo = () => { const q = W.duo; return [spot(-.17, .66, .27, { two: [.19, .52, .27] }), `<div class="end">${r(0, p('Your winning partnership'), 'lead')}${r(1, h1(`You and ${esc(q.k)}.`, 42))}${r(2, p(q.w === q.m ? `Played ${q.m}, won ${q.m === 2 ? 'both' : `all ${q.m}`}.` : `Won ${q.w} of ${q.m} together.`))}</div>`, '']; };
-const sSeason = () => [spot(.3, .06, .3, { green: 1 }), r(0, h1('Your season, match by match.', 34)) + `<ul class="runs" style="--k:${Math.min(50, 400 / W.dpl.ms.length)}">${W.dpl.ms.map((m, i) => `<li class="r ${m.won ? 'on' : ''}" style="--i:${1 + i / 2}"><b>${m.score}</b><span>${esc(m.v)}<small>${m.mate ? `with ${esc(m.mate)}` : ''}</small></span></li>`).join('')}</ul>`, 'top'];
+const sLeague = () => [spot(0, .565, .4, { green: 1 }), `<div class="lg-top"><img src="../img/crest.jpg" alt=""><span>Delhi Padel League<small>Season one, 2026</small></span></div><div class="mid">${r(1, `<img class="team" src="../league/crests/${W.dpl.crest}.png" alt="">`)}</div><div class="end">${r(2, h1(`${esc(W.dpl.team)} for life.`, W.dpl.team.length > 16 ? 34 : 42))}${r(3, p(`${W.dpl.w ? `Won ${W.dpl.w} of ${pl(W.dpl.mp, 'match')}` : pl(W.dpl.mp, 'match')}. ${esc(W.dpl.finish).replace(' · ', '. ')}.`))}${r(4, p('See you in season two.'))}</div>`, 'dpl'];
 function sName(){ const [def, path] = SHOTS[W.shot.shot]; return [spot(.14, -.02, .42), r(0, p('If you were a padel shot, you’d be the')) + r(2, h1(`${W.shot.shot}.`, 58)) + `<svg class="line shot" viewBox="0 -190 360 200"><defs>${HEAT}</defs><path class="g" d="M8 0H352M180 0V-34"/><path d="${path}" pathLength="1" stroke="url(#heat)"/><circle class="fly" r="9" style="offset-path:path('${path}')"/></svg>` + r(4, p(def)) + r(5, p(W.shot.why), 'dim'), 'top']; }
 // last screen is one SVG, so the saved picture is exactly what they see
 const T = (s, x, y, z, f, o = '') => `<text x="${x}" y="${y}" font-size="${z}" fill="${f}" ${o}>${s}</text>`;
@@ -362,7 +353,7 @@ const line = () => `${pl(W.total, 'match')}. ${W.won ? `${pct(W.won / W.tm)} won
 function poster(){
   const c = W.cards, w = 98, g = 9, x0 = 180 - (c.length * w + (c.length - 1) * g) / 2;
   return `<defs>${HEAT}${[0, 1, 2].map(i => `<linearGradient id="k${i}" x1="${[0, 1, .3][i]}" y1="0" x2="${[1, 0, .7][i]}" y2="1">${[['#ff7655', '#ff9d9a', '#b0a1ff'], ['#b0a1ff', '#8cc4ef', '#6bdedb'], ['#e3f554', '#f3b352', '#ff7655']][i].map((q, j) => `<stop offset="${j / 2}" stop-color="${q}"/>`).join('')}</linearGradient>`).join('')}</defs>`
-    + T(esc(W.name) + ',', 24, 92, 34, WHT, 'data-max="312"') + T(W.short ? 'your League season.' : 'your 2026 on court.', 24, 124, 27, WHT, 'data-max="312"')
+    + T(esc(W.name) + ',', 24, 92, 34, WHT, 'data-max="312"') + T('your 2026 on court.', 24, 124, 27, WHT, 'data-max="312"')
     + c.map((q, i) => { const [a, b] = q.name.startsWith('The ') ? ['The', q.name.slice(4)] : [q.name.split(' ')[0], q.name.split(' ')[1]]; return `<g transform="translate(${x0 + i * (w + g)} 152)"><rect width="${w}" height="122" rx="16" fill="url(#k${i})"/><svg x="25" y="13" width="48" height="48" viewBox="0 0 100 100"><g fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${ICON[q.k].replaceAll('class="f"', `fill="${INK}"`)}</g></svg>${T(a, 49, 87, 13, INK, 'text-anchor="middle" data-max="84"')}${T(b, 49, 104, 13, INK, 'text-anchor="middle" data-max="84"')}</g>`; }).join('')
     + T('You’re the', 24, 334, 52, BALL, 'data-max="312"') + T(W.shot.shot + '.', 24, 384, 52, BALL, 'data-max="312"') + T(line(), 24, 416, 16, WHT, 'class="s" data-max="312"');
 }
@@ -430,7 +421,7 @@ st.addEventListener('click', e => {
 addEventListener('keydown', e => { if (e.target.closest?.('input')) return; if (['ArrowRight', 'ArrowDown'].includes(e.key)) go(1); else if (['ArrowLeft', 'ArrowUp'].includes(e.key)) go(-1); });
 function start(w){
   W = w; guess = null; loadLogos();
-  SC = w.short ? [sCover, sGuess, sLeague, sTour, ...(w.top && w.tm > 1 ? [sTop] : []), ...(w.duo ? [sDuo] : []), sSeason, ...w.cards.map((c, i) => () => sCard(c, i)), sName, sShare] : [sCover, sGuess, ...(w.tm ? [sTour] : []), ...(w.pod.length ? [sPodium] : w.best ? [sBest] : []), sRating, ...w.cards.map((c, i) => () => sCard(c, i)), ...(w.when ? [sDay] : []), ...(w.dpl ? [sLeague] : []), sName, sShare];
+  SC = w.short ? [sCover, sGuess, sTour, ...(w.wins ? [sPodium] : []), ...w.cards.map((c, i) => () => sCard(c, i)), sLeague, sName, sShare] : [sCover, sGuess, ...(w.tm ? [sTour] : []), ...(w.pod.length ? [sPodium] : w.best ? [sBest] : []), sRating, ...w.cards.map((c, i) => () => sCard(c, i)), ...(w.when ? [sDay] : []), ...(w.dpl ? [sLeague] : []), sName, sShare];
   show(0);
 }
 document.fonts.addEventListener('loadingdone', () => fit(st)); // measure again if the font lands late
