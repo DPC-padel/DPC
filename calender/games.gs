@@ -360,7 +360,27 @@ function sbUpsert(table, rows) {
   }
 }
 
+// A free spot goes to whoever has waited longest (top of the sheet), never to the next
+// visitor. Runs before every cache refresh, so the site can't show a spot that belongs
+// to the waitlist, however it was freed: player left, row deleted by hand, slots raised.
+// Games that have already started are left alone.
+function promoteWaitlist() {
+  const sheet = getSheet(RSVPS_SHEET), last = sheet.getLastRow();
+  if (last <= 1) return;
+  const now  = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm');
+  const rows = sheet.getRange(2, 1, last - 1, 5).getValues()
+    .map((r, i) => ({ row: i + 2, eventId: String(r[0]), waiting: String(r[4]) === 'waitlist' }));
+  buildEventsData().forEach(ev => {
+    if (ev.date + ' ' + (ev.startTime || '23:59') <= now) return;
+    const mine = rows.filter(r => r.eventId === ev.id), queue = mine.filter(r => r.waiting);
+    const free = ev.totalSlots - (ev.offline || 0) - (mine.length - queue.length);
+    queue.slice(0, Math.max(0, free)).forEach(r => sheet.getRange(r.row, 5).setValue('confirmed'));
+  });
+  SpreadsheetApp.flush();
+}
+
 function syncGamesCache() {
+  withLock(promoteWaitlist);
   const now  = new Date().toISOString();
   const rsvps = buildRSVPsData();
   // Private copy first: the inbox's "already registered" check reads it.

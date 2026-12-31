@@ -928,7 +928,9 @@ function cardHTML(ev,me){
   const isFull=taken>=ev.totalSlots,open=ev.totalSlots-taken,isLow=open<=2&&!isFull;
   const myEntry=me[ev.id],storedEntry=findStoredRSVP(ev.id,myEntry);
   const removePhone=storedEntry?.phone||myEntry?.phone||"";
-  const iDid=!!myEntry&&myEntry.status==="confirmed",iWait=!!myEntry&&myEntry.status==="waitlist";
+  // The server's status wins: someone who joined the waitlist may have been moved up since.
+  const myStatus=storedEntry?.status||myEntry?.status;
+  const iDid=!!myEntry&&myStatus==="confirmed",iWait=!!myEntry&&myStatus==="waitlist";
   const pct=Math.min(100,Math.round((taken/ev.totalSlots)*100));
 
   // ── FIX: use parseSheetDate instead of new Date(ev.date + "T00:00:00") ──
@@ -1048,6 +1050,20 @@ document.getElementById("mSubmit").addEventListener("click",async()=>{
 
   Motion.busy(btn,"Saving…");msgEl.innerHTML="";
   const ev=allEvents.find(e=>e.id===activeId);
+  // The page may have been open a while: if the game filled up since, offer the waitlist instead.
+  if(activeMode==="join"){
+    let full=false;
+    const before=allRSVPs;
+    try{allRSVPs=await Sheets.fetchRSVPs();full=takenCnt(ev)>=ev.totalSlots&&!findStoredRSVP(ev.id,{phone});}catch(e){}
+    if(!full)allRSVPs=before; // keep what was just added here; the server copy can lag a few seconds
+    if(full){
+      const id=activeId;refreshCard(id);
+      activeMode="waitlist";document.getElementById("modalHd").className="modal-hd waitlist-hd";document.getElementById("modalEy").textContent="Join Waitlist";
+      document.getElementById("costNotice").style.display="none";btn.className="btn-go wl";Motion.reset(btn,"Join Waitlist →");
+      msgEl.innerHTML=`<div class="mbox info">This game just filled up. Tap Join Waitlist and you'll be next in line after anyone already waiting.</div>`;
+      return;
+    }
+  }
   const status=activeMode==="waitlist"?"waitlist":"confirmed";
   // Partner mode: "Already registered" means an earlier try saved that person (e.g. the
   // reply got lost) — count it as saved so tapping again still adds the partner.
@@ -1115,7 +1131,7 @@ function openConfirm(eventId,phone){
   const me=getMyRSVPs()[eventId],storedEntry=findStoredRSVP(eventId,me);
   pendingRemoveId=eventId;
   pendingRemovePhone=me?.phone||storedEntry?.phone||phone||"";
-  const isWl=me&&me.status==="waitlist";
+  const isWl=me&&(storedEntry?.status||me.status)==="waitlist";
   document.getElementById("confirmText").textContent=isWl?"You'll be removed from the waitlist.":"You'll be removed from the confirmed list. Your spot will open up for others.";
   document.getElementById("confirmRemove").disabled=false;document.getElementById("confirmRemove").textContent="Yes, remove me";
   document.getElementById("confirmOverlay").classList.add("open");
@@ -1133,6 +1149,8 @@ async function removeMe(id,ph,btn){
   try{
     await Sheets.removeRSVP(id,phone);
     allRSVPs=allRSVPs.filter(r=>!(sameEventId(r.eventId,id)&&samePhone(r,phone)));
+    // The spot has gone to the first person waiting, so show the real count, not an open spot.
+    try{allRSVPs=await Sheets.fetchRSVPs();}catch(e){}
     clearMyRSVP(id);closeConfirm();Motion.reset(btn,label);refreshCard(id);showToast("Removed from session.");
   }catch(err){Motion.reset(btn,label);window.DPC?.report("Games: remove",err);window.DPC?DPC.toast("Couldn't remove you. Try again."):alert("Couldn't remove you. Try again.");}
 }

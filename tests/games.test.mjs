@@ -245,3 +245,31 @@ test("server rows have only the last 4 digits; that still finds you, and another
   eq(H.findStoredRSVP("evt1", { phone: "9810170000" }), null);
 });
 test("nothing stored on this phone gives null", () => eq(mine([]).findStoredRSVP("evt1", null), null));
+
+suite("Games · a free spot goes to the waitlist, first come first served");
+
+// Runs the real promoteWaitlist against a fake RSVPs tab.
+function promote(rows, ev = {}) {
+  const src = readFileSync(ROOT + "calender/games.gs", "utf8");
+  const fn = src.slice(src.indexOf("function promoteWaitlist"), src.indexOf("function syncGamesCache"));
+  const sheet = {
+    getLastRow: () => rows.length + 1,
+    getRange: (r, c) => ({ getValues: () => rows.map((x) => [...x]), setValue: (v) => { rows[r - 2][c - 1] = v; } }),
+  };
+  new Function("getSheet", "RSVPS_SHEET", "Utilities", "buildEventsData", "SpreadsheetApp", fn + "\npromoteWaitlist();")(
+    () => sheet, "RSVPs", { formatDate: () => "2027-01-06 12:00" },
+    () => [{ id: "g", date: "2027-01-07", startTime: "19:00", totalSlots: 2, ...ev }], { flush() {} });
+  return rows.map((r) => r[2] + ":" + r[4]);
+}
+const row = (n, st, id = "g") => [id, "", n, "", st];
+
+test("one spot free: only the first person waiting moves up", () =>
+  eq(promote([row("A", "confirmed"), row("W1", "waitlist"), row("W2", "waitlist")]), ["A:confirmed", "W1:confirmed", "W2:waitlist"]));
+test("full game: nobody moves", () =>
+  eq(promote([row("A", "confirmed"), row("B", "confirmed"), row("W1", "waitlist")])[2], "W1:waitlist"));
+test("spots booked offline count as taken", () =>
+  eq(promote([row("A", "confirmed"), row("W1", "waitlist")], { offline: 1 })[1], "W1:waitlist"));
+test("a game that has started is left alone, and other games don't mix", () => {
+  eq(promote([row("W1", "waitlist")], { date: "2027-01-06", startTime: "11:00" }), ["W1:waitlist"]);
+  eq(promote([row("W1", "waitlist", "other")]), ["W1:waitlist"]);
+});
